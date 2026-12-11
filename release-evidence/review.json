@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "review_kind": "production",
-  "analysis_revision": 11,
-  "reviewed_at": "2026-11-01T15:50:52Z",
+  "analysis_revision": 12,
+  "reviewed_at": "2026-12-11T13:45:02Z",
   "reviewed_by": "Vexcalibur dependency review automation",
   "inventory": {
     "path": "uv.lock",
-    "sha256": "4c5aee9956401ac4:415a38f6e4706829:f9812a4e4437d6b7:64a8b3f4e288434b",
+    "sha256": "7b71d95f44181187:fbda6c10270c56aa:f8fc6ca86b86c505:a18b8febe932d325",
     "coverage": "cross-platform-reference-runtime"
   },
   "findings": {
@@ -18,5 +18,5 @@
       "in_triage"
     ]
   },
-  "conclusion": "Analysis revision 11 covers security updates to certifi, filelock, msgpack, setuptools, urllib3, and virtualenv, plus required python-discovery, packaging, and typing-extensions updates. Both setuptools build pins agree. Development tools now require Python 3.14 or newer; a separate test group retains Python 3.10 runtime compatibility without vulnerable development dependencies. The runtime findings snapshot remains empty and makes no VEX assertions. It does not claim that every locked dependency is free of vulnerabilities."
+  "conclusion": "Analysis revision 12 covers the filelock update from 4.2.4 to 4.3.3. pip-audit reported 30 advisories against filelock 4.2.4: 29 are fixed in 4.3.0 and one in 4.2.12. filelock is a development dependency, reached through pre-commit, virtualenv, python-discovery, and pip-audit's file cache, so the runtime dependency set is unchanged. The runtime findings snapshot remains empty and makes no VEX assertions. It does not claim that every locked dependency is free of vulnerabilities."
 }
