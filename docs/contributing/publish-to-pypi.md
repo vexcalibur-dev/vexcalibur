@@ -125,7 +125,7 @@ highest applicable change:
 | `BREAKING CHANGE:`, `BREAKING-CHANGE:`, or a `!` marker | Major |
 | `feat:` | Minor |
 | `fix:`, `perf:`, `refactor:`, `deps:`, `revert:`, `build(deps):`, or `chore(deps):` | Patch |
-| `docs:`, `test:`, `ci:`, or ordinary `chore:` | No release by itself |
+| `docs:`, `test:`, `ci:`, `build(deps-dev):`, or ordinary `chore:` | No release by itself |
 | Head commit containing `[skip release]` or `[release skip]` | Skip |
 
 An explicit version must be `MAJOR.MINOR.PATCH`, with no leading zeros and no

@@ -18,6 +18,7 @@ def test_renovate_scans_the_csaf_validator_package() -> None:
         "**/bower_components/**",
         "**/vendor/**",
     ]
+    assert configuration["semanticCommits"] == "enabled"
     assert configuration["prHourlyLimit"] == 2
     assert configuration["minimumReleaseAge"] == "5 days"
     assert configuration["minimumReleaseAgeBehaviour"] == "timestamp-required"
@@ -28,14 +29,30 @@ def test_renovate_scans_the_csaf_validator_package() -> None:
     assert configuration["lockFileMaintenance"] == {"enabled": True}
     assert configuration["packageRules"] == [
         {
-            "description": "Group reviewable GitHub Actions updates.",
+            "description": (
+                "Group GitHub Actions updates as CI changes, which don't release Vexcalibur."
+            ),
             "matchManagers": ["github-actions"],
             "groupName": "GitHub Actions",
+            "semanticCommitType": "ci",
         },
         {
-            "description": "Group reviewable Python updates.",
+            "description": (
+                "Group Python updates as fixes that release Vexcalibur, because any of "
+                "them can move uv.lock pins that the release constraints and SBOM publish."
+            ),
             "matchManagers": ["pep621"],
             "groupName": "Python dependencies",
+            "semanticCommitType": "fix",
+        },
+        {
+            "description": (
+                "Title CSAF validator test fixture updates as build changes, "
+                "which don't release Vexcalibur."
+            ),
+            "matchManagers": ["npm"],
+            "semanticCommitType": "build",
+            "semanticCommitScope": "deps-dev",
         },
         {
             "description": ("Group and automerge CSAF validator minor and patch updates."),
