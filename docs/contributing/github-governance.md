@@ -86,6 +86,18 @@ the branch and pull-request queues. Dependabot security fixes are not delayed.
 Core's isolated CSAF validator fixture is the only automated update path, and
 it waits fourteen days before Renovate can merge a minor or patch update.
 
+Renovate titles GitHub Actions updates `ci(deps):` and CSAF validator fixture
+updates `build(deps-dev):`, so neither
+[publishes a release](publish-to-pypi.md). Every Python update, including
+`uv.lock` maintenance, uses `fix(deps):` and publishes a patch. Even a
+development-only update can move a `uv.lock` pin that a runtime dependency
+shares, and the release constraints and SBOM come from that lock. Before you
+merge a development-only update, run
+`uv export --frozen --no-dev --all-extras --no-emit-project` on the pull
+request and on `main`. It prints the runtime and `docs` extra pins. If the two
+outputs match, retitle the squash commit `build(deps-dev):` so it doesn't
+publish a release.
+
 Each of the four repositories commits a `CODEOWNERS` file. [Core's
 file](https://github.com/vexcalibur-dev/vexcalibur/blob/main/.github/CODEOWNERS)
 records `@dannysauer` as the primary owner and repeats ownership for workflows,
