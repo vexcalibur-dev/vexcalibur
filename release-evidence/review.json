@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "review_kind": "production",
-  "analysis_revision": 12,
-  "reviewed_at": "2026-12-11T13:45:02Z",
+  "analysis_revision": 13,
+  "reviewed_at": "2026-12-16T03:16:49Z",
   "reviewed_by": "Vexcalibur dependency review automation",
   "inventory": {
     "path": "uv.lock",
-    "sha256": "7b71d95f44181187:fbda6c10270c56aa:f8fc6ca86b86c505:a18b8febe932d325",
+    "sha256": "197342c4c0d44964:8bab9746a50ab106:051c228839d94c8a:1979b33e5236adc6",
     "coverage": "cross-platform-reference-runtime"
   },
   "findings": {
@@ -18,5 +18,5 @@
       "in_triage"
     ]
   },
-  "conclusion": "Analysis revision 12 covers the filelock update from 4.2.4 to 4.3.3. pip-audit reported 30 advisories against filelock 4.2.4: 29 are fixed in 4.3.0 and one in 4.2.12. filelock is a development dependency, reached through pre-commit, virtualenv, python-discovery, and pip-audit's file cache, so the runtime dependency set is unchanged. The runtime findings snapshot remains empty and makes no VEX assertions. It does not claim that every locked dependency is free of vulnerabilities."
+  "conclusion": "Analysis revision 13 covers the build tool updates from setuptools-scm 10.2.0 to 10.3.4, vcs-versioning 2.2.2 to 2.6.0, and wheel 0.47.0 to 0.48.0. They are pinned in build-system.requires and the sdist-build group, and PyPI reports no known vulnerabilities for the new versions. The runtime dependency set is unchanged. The runtime findings snapshot remains empty and makes no VEX assertions. It does not claim that every locked dependency is free of vulnerabilities."
 }
