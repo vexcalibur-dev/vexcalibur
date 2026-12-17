@@ -121,9 +121,17 @@ The effective component version comes from the PURL when the PURL is versioned. 
 | `analysis_state` | `VexAnalysisState` | `VexAnalysisState.IN_TRIAGE` | VEX disposition for the component and vulnerability. |
 | `analysis_detail` | `str` | `Detected by vulnerability source; manual exploitability analysis required.` | Human-readable analysis basis. |
 | `action_statement` | `str \| None` | `None` | Remediation or mitigation guidance. OpenVEX, CSAF, and SPDX 3 require it for `exploitable` findings. |
-| `impact_statement` | `str \| None` | `None` | Deployment impact. OpenVEX, CSAF, and SPDX 3 require it for `false_positive` and `not_affected` findings. |
+| `impact_statement` | `str \| None` | `None` | Deployment impact. OpenVEX, CSAF, and SPDX 3 require it for `false_positive` and for `not_affected` without a justification. |
+| `justification` | `VexJustification \| None` | `None` | Machine-readable reason. Valid only for `VexAnalysisState.NOT_AFFECTED`. |
 | `fixed_version` | `str \| None` | `None` | Confirmed fixed product version. OpenVEX, CSAF, and SPDX 3 require it for `resolved` findings. It must match the emitted product package URL version. |
 | `remediation_category` | `VexRemediationCategory \| None` | `None` | Machine-readable remediation kind. CSAF requires it for `exploitable` findings; SPDX 3 accepts it only there; CycloneDX and OpenVEX ignore it. |
+
+Import `VexJustification` from `vexcalibur.api`. Each member's value is a
+[local finding justification](justifications). For example,
+pass `analysis_state=VexAnalysisState.NOT_AFFECTED` and
+`justification=VexJustification.VULNERABLE_CODE_NOT_PRESENT` to
+`VulnerabilityFinding`. OpenVEX, CSAF, and SPDX 3 preserve both the reason
+and any supplied impact statement. CycloneDX uses the reason alone.
 
 `remediation_category` accepts `mitigation`, `no_fix_planned`, `none_available`, `vendor_fix`, or `workaround`.
 
@@ -134,8 +142,9 @@ Do not place credentials, signed-download secrets, or access tokens in `source_u
 Low-level result mappers must require explicit provenance. They must not label
 arbitrary compatible-format results as an official provider by default.
 
-OpenVEX, CSAF, and SPDX 3 reject `action_statement`, `impact_statement`, and
-`fixed_version` on states where they are not required. OpenVEX and SPDX 3
+OpenVEX, CSAF, and SPDX 3 accept `action_statement` only for `exploitable`,
+`impact_statement` only for `false_positive` or `not_affected`, and
+`fixed_version` only for `resolved`. OpenVEX and SPDX 3
 reject nonidentical assertions for one vulnerability and emitted product. CSAF
 groups same-effective-status provenance and evidence, but rejects
 contradictory effective statuses for that pair. CSAF requires

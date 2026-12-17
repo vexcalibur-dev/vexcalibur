@@ -717,6 +717,26 @@ def test_csaf_rejects_invalid_finding_text(
         _render(finding)
 
 
+def test_csaf_rejects_invalid_python_justifications() -> None:
+    with pytest.raises(CsafRenderError, match="unsupported justification"):
+        _render(replace(_finding(state=VexAnalysisState.NOT_AFFECTED), justification="unknown"))
+    with pytest.raises(CsafRenderError, match="only valid for not_affected"):
+        _render(replace(_finding(), justification=VexJustification.COMPONENT_NOT_PRESENT))
+
+
+def test_csaf_requires_one_flag_per_vulnerability_and_product() -> None:
+    finding = replace(
+        _finding(state=VexAnalysisState.NOT_AFFECTED),
+        justification=VexJustification.VULNERABLE_CODE_NOT_PRESENT,
+    )
+    other = replace(finding, analysis_detail="Separate review.")
+    document = _validate(_render(finding, other))
+    assert len(document["vulnerabilities"][0]["flags"]) == 1
+
+    with pytest.raises(CsafRenderError, match="conflicting justifications"):
+        _render(finding, replace(other, justification=VexJustification.COMPONENT_NOT_PRESENT))
+
+
 def test_csaf_rejects_conflicting_statuses_for_one_vulnerability_and_product() -> None:
     triage = _finding()
     fixed = replace(

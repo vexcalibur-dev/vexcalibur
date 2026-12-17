@@ -45,15 +45,17 @@ fields prevent the renderer from guessing across the semantic differences.
 | `exploitable` | `VexAffectedVulnAssessmentRelationship` | `affects` | Explicit `action_statement` | The SPDX status is broader. The original state remains in `security_statusNotes`. |
 | `in_triage` | `VexUnderInvestigationVulnAssessmentRelationship` | `underInvestigationFor` | None | Direct. |
 | `false_positive` | `VexNotAffectedVulnAssessmentRelationship` | `doesNotAffect` | Explicit `impact_statement` | Lossy. SPDX has no false-positive status or justification for it. The original state remains in `security_statusNotes`. |
-| `not_affected` | `VexNotAffectedVulnAssessmentRelationship` | `doesNotAffect` | Explicit `impact_statement` | Direct status mapping. |
+| `not_affected` | `VexNotAffectedVulnAssessmentRelationship` | `doesNotAffect` | `justification`, `impact_statement`, or both | Direct status mapping. |
 
 SPDX requires `security_actionStatement` on every affected relationship, which
 matches Vexcalibur's own evidence rule for `exploitable`.
 
-A not-affected relationship may carry a `security_justificationType` instead
-of an impact statement. Vexcalibur does not infer a justification from prose;
-it always requires and emits the impact statement. The SPDX justification
-catalog has narrower meanings than the domain state names.
+Vexcalibur converts each [justification](justifications)
+to the corresponding SPDX value in camel case. For example,
+`vulnerable_code_not_in_execute_path` becomes
+`vulnerableCodeNotInExecutePath` in `security_justificationType`.
+If you also supply `impact_statement`, the relationship includes
+`security_impactStatement`.
 
 A finding's `remediation_category` is valid only for an `exploitable` finding.
 SPDX has no machine-readable field for it, so it appears in
@@ -69,6 +71,7 @@ One assessment relationship represents findings that share these values:
 - analysis detail.
 - action statement.
 - impact statement.
+- justification.
 - fixed version.
 - remediation category.
 - source modification time.
@@ -138,7 +141,9 @@ Rendering stops with `VexRenderError` when:
 - an emitted product package URL has no version.
 - required finding text is empty.
 - an `exploitable` finding lacks `action_statement`, or another state supplies it.
-- a `false_positive` or `not_affected` finding lacks `impact_statement`, or another state supplies it.
+- a `not_affected` finding has neither `justification` nor `impact_statement`.
+- a `false_positive` finding lacks `impact_statement`.
+- another state supplies either field, or `false_positive` supplies `justification`.
 - a `resolved` finding lacks `fixed_version`, or another state supplies it.
 - `fixed_version` differs from the version in the emitted product package URL.
 - a finding that is not `exploitable` supplies `remediation_category`.
@@ -152,7 +157,7 @@ specification site in `spdx/spdx-spec` at commit
 
 Tests validate golden output with JSON Schema Draft 2020-12 and format checks.
 The schema checks structure only; the renderer tests assert the SPDX
-constraints that JSON Schema cannot express, such as the impact-statement
+constraints that JSON Schema cannot express, such as the evidence
 requirement on not-affected relationships.
 
 ## Specification agility

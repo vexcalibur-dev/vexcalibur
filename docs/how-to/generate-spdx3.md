@@ -103,7 +103,7 @@ SPDX rendering applies these field rules to local findings:
 | `exploitable` | `VexAffectedVulnAssessmentRelationship` | `action_statement` | Must describe remediation or mitigation. |
 | `in_triage` | `VexUnderInvestigationVulnAssessmentRelationship` | None | Do not supply an SPDX-only evidence field. |
 | `false_positive` | `VexNotAffectedVulnAssessmentRelationship` | `impact_statement` | Must explain why the product is not affected. |
-| `not_affected` | `VexNotAffectedVulnAssessmentRelationship` | `impact_statement` | Must explain why the product is not affected. |
+| `not_affected` | `VexNotAffectedVulnAssessmentRelationship` | `justification`, `impact_statement`, or both | Choose a reason that matches your findings, or describe the impact. |
 
 Each evidence field is valid only for the states shown in the table.
 Vexcalibur does not substitute `analysis_detail` for one of these fields.
@@ -120,15 +120,17 @@ For an exploitable finding, state the remediation:
 }
 ```
 
-For a non-affected finding, state the deployment-specific impact:
+For `not_affected`, choose a [justification](justifications) that matches
+your review. If none fits, supply an `impact_statement` instead. You can
+also include both:
 
 ```json
 {
   "id": "CVE-2026-0005",
   "component_ref": "component:django",
   "analysis_state": "not_affected",
-  "analysis_detail": "The affected configuration is disabled.",
-  "impact_statement": "The deployment does not enable the affected configuration."
+  "justification": "vulnerable_code_not_in_execute_path",
+  "impact_statement": "No request handler calls the affected parser."
 }
 ```
 
@@ -167,8 +169,9 @@ assessment for an empty result.
 `requires an action_statement` means an `exploitable` local finding lacks
 remediation or mitigation text. Add that field or correct the analysis state.
 
-`require an impact_statement` means a `false_positive` or `not_affected`
-finding lacks an explicit impact. Add the field or correct the analysis state.
+If the error says `require an impact_statement`, check `analysis_state`.
+For `false_positive`, add an `impact_statement`. For `not_affected`, add
+an `impact_statement` or a valid `justification`.
 
 `require fixed_version` means a `resolved` finding does not confirm the fixed
 product version. Set it to the exact version in the emitted product package

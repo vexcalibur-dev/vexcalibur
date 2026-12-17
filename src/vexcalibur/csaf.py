@@ -540,6 +540,7 @@ def _authority_brackets_are_valid(authority: str) -> bool:
 
 def _validate_no_conflicting_assertions(assertions: tuple[VexAssertion, ...]) -> None:
     statuses: dict[tuple[str, str], str] = {}
+    flags: dict[tuple[str, str], str] = {}
     for assertion in assertions:
         state = analysis_state(assertion)
         key = (
@@ -548,6 +549,14 @@ def _validate_no_conflicting_assertions(assertions: tuple[VexAssertion, ...]) ->
         )
         status = _PRODUCT_STATUS_BY_STATE[state]
         previous = statuses.setdefault(key, status)
+        if assertion.justification is not None:
+            label = assertion.justification.value
+            if flags.setdefault(key, label) != label:
+                msg = (
+                    "CSAF findings contain conflicting justifications for vulnerability "
+                    f"{key[0]!r} and product {key[1]!r}"
+                )
+                raise CsafRenderError(msg)
         if previous != status:
             msg = (
                 "CSAF findings contain conflicting assertions for vulnerability "

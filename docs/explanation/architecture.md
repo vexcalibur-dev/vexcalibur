@@ -202,9 +202,8 @@ CSAF makes a different set of tradeoffs. It collapses `false_positive` and
 `not_affected` into `known_not_affected`, then preserves the narrower state and
 applicable product IDs in notes. An `exploitable` assertion needs both action
 text and a machine-readable remediation category before it can become
-`known_affected`. A not-affected assertion needs an impact statement. The
-renderer places that evidence in product-scoped remediation and threat
-objects.
+`known_affected`. CSAF ties each remediation, justification flag, and impact
+threat to the products it covers.
 
 SPDX 3 is the closest structural fit. Its security profile defines one
 relationship class per VEX status, so the four dispositions map directly.
@@ -214,8 +213,18 @@ SPDX justification catalog has no false-positive entry. SPDX itself requires
 an action statement on every affected relationship, which matches the
 evidence rule the other renderers already enforce for `exploitable`.
 
-The OpenVEX and SPDX renderers require explicit action and impact statements
-for the states that need them. They also reject nonidentical assertions for
+The original state determines what evidence OpenVEX, CSAF, and SPDX 3 need.
+For `not_affected`, a [justification](justifications) gives a machine-readable
+reason, while an impact statement explains what happens in the deployment.
+All three renderers accept either or both. A `false_positive` finding still
+needs an impact statement because none of the reasons describes a false
+positive.
+
+CycloneDX requires neither field. Only two reasons have exact equivalents
+in CycloneDX 1.6, so the renderer logs a warning and appends the reason to
+`analysis.detail` for the other three.
+
+OpenVEX and SPDX 3 reject nonidentical assertions for
 one vulnerability and product. CSAF can group same-status provenance and
 evidence, but rejects contradictory effective statuses for that pair.
 
