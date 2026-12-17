@@ -117,15 +117,15 @@ def _relationships(document: dict[str, object]) -> list[dict[str, object]]:
 
 
 @pytest.mark.parametrize("impact", [None, "Feature disabled."])
-def test_spdx_justification_types(impact: str | None) -> None:
+@pytest.mark.parametrize("reason", list(VexJustification))
+def test_spdx_justification_types(impact: str | None, reason: VexJustification) -> None:
     finding = _finding(state=VexAnalysisState.NOT_AFFECTED, impact_statement=impact)
-    for reason in VexJustification:
-        rendered = _render((replace(finding, justification=reason),))
-        (relationship,) = _relationships(_validate(rendered))
-        first, *rest = reason.value.split("_")
-        expected = first + "".join(word.capitalize() for word in rest)
-        assert relationship["security_justificationType"] == expected
-        assert relationship.get("security_impactStatement") == impact
+    rendered = _render((replace(finding, justification=reason),))
+    (relationship,) = _relationships(_validate(rendered))
+    first, *rest = reason.value.split("_")
+    expected = first + "".join(word.capitalize() for word in rest)
+    assert relationship["security_justificationType"] == expected
+    assert relationship.get("security_impactStatement") == impact
 
 
 def test_render_spdx3_matches_all_states_golden_and_official_schema() -> None:
