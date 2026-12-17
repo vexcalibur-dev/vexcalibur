@@ -12,6 +12,7 @@ from vexcalibur.domain import (
     ComponentIdentity,
     ComponentVersionError,
     VexAnalysisState,
+    VexJustification,
     VexRemediationCategory,
     VulnerabilityFinding,
     canonical_component_version,
@@ -84,6 +85,7 @@ class VexAssertion:
     impact_statement: str | None = None
     fixed_version: str | None = None
     remediation_category: VexRemediationCategory | None = None
+    justification: VexJustification | None = None
 
 
 @dataclass(frozen=True)
@@ -205,6 +207,13 @@ def validate_vex_document(document: VexDocument) -> None:
     for assertion in document.assertions:
         product_purl(assertion.product)
         _validate_source_url(assertion.vulnerability.source_url)
+        if assertion.justification is not None:
+            if not isinstance(assertion.justification, VexJustification):
+                msg = "unsupported justification"
+                raise VexRenderError(msg)
+            if analysis_state(assertion) is not VexAnalysisState.NOT_AFFECTED:
+                msg = "justification is only valid for not_affected findings"
+                raise VexRenderError(msg)
 
 
 def analysis_state(assertion: VexAssertion) -> VexAnalysisState:
@@ -303,6 +312,7 @@ def _assertion_from_finding(
         source_record_modified_at=finding.modified,
         action_statement=finding.action_statement,
         impact_statement=finding.impact_statement,
+        justification=finding.justification,
         fixed_version=finding.fixed_version,
         remediation_category=finding.remediation_category,
     )
@@ -332,6 +342,7 @@ def _assertion_sort_key(assertion: VexAssertion) -> tuple[str, ...]:
         ),
         assertion.action_statement or "",
         assertion.impact_statement or "",
+        assertion.justification or "",
         assertion.fixed_version or "",
         (
             assertion.remediation_category.value

@@ -46,6 +46,7 @@ EXPECTED_PUBLIC_EXPORTS = (
     "Spdx3JsonRenderer",
     "Spdx3RenderError",
     "VexAnalysisState",
+    "VexJustification",
     "VexRemediationCategory",
     "VexRenderError",
     "VexRenderer",

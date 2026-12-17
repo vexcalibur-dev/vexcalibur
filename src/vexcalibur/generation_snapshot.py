@@ -10,6 +10,7 @@ from packageurl import PackageURL
 from vexcalibur.domain import (
     ComponentIdentity,
     VexAnalysisState,
+    VexJustification,
     VexRemediationCategory,
     VulnerabilityFinding,
 )
@@ -93,6 +94,7 @@ class GenerationFindingSnapshot:
     impact_statement: str | None
     fixed_version: str | None
     remediation_category: VexRemediationCategory | None
+    justification: VexJustification | None
 
     @classmethod
     def from_finding(cls, finding: VulnerabilityFinding) -> GenerationFindingSnapshot:
@@ -123,6 +125,9 @@ class GenerationFindingSnapshot:
                 finding.fixed_version,
                 field="finding fixed version",
             ),
+            justification=(
+                None if finding.justification is None else VexJustification(finding.justification)
+            ),
             remediation_category=(
                 None
                 if finding.remediation_category is None
@@ -143,6 +148,7 @@ class GenerationFindingSnapshot:
             analysis_detail=self.analysis_detail,
             action_statement=self.action_statement,
             impact_statement=self.impact_statement,
+            justification=self.justification,
             fixed_version=self.fixed_version,
             remediation_category=self.remediation_category,
         )

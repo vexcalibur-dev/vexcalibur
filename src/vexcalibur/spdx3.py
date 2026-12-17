@@ -62,6 +62,17 @@ _RELATIONSHIP_BY_STATE = {
 }
 
 
+_JUSTIFICATION_TYPES = {
+    "component_not_present": "componentNotPresent",
+    "inline_mitigations_already_exist": "inlineMitigationsAlreadyExist",
+    "vulnerable_code_not_present": "vulnerableCodeNotPresent",
+    "vulnerable_code_not_in_execute_path": "vulnerableCodeNotInExecutePath",
+    "vulnerable_code_cannot_be_controlled_by_adversary": (
+        "vulnerableCodeCannotBeControlledByAdversary"
+    ),
+}
+
+
 class Spdx3RenderError(VexRenderError):
     """Raised when findings cannot form a valid SPDX 3.0.1 VEX document."""
 
@@ -75,6 +86,7 @@ class _Spdx3GroupKey:
     analysis_detail: str
     action_statement: str
     impact_statement: str
+    justification: str
     fixed_version: str
     remediation_category: str
     modified: str
@@ -408,13 +420,16 @@ def _relationship_element(
             raise Spdx3RenderError(msg)
         element["security_actionStatement"] = group_key.action_statement
     elif state in {VexAnalysisState.FALSE_POSITIVE, VexAnalysisState.NOT_AFFECTED}:
-        if not group_key.impact_statement:
+        if not group_key.impact_statement and not group_key.justification:
             msg = (
                 f"SPDX not-affected relationship for {group_key.vulnerability_id!r} requires "
                 "an impact_statement that explains why the product is not affected"
             )
             raise Spdx3RenderError(msg)
-        element["security_impactStatement"] = group_key.impact_statement
+        if group_key.impact_statement:
+            element["security_impactStatement"] = group_key.impact_statement
+        if group_key.justification:
+            element["security_justificationType"] = _JUSTIFICATION_TYPES[group_key.justification]
     return element
 
 
@@ -473,6 +488,7 @@ def _assertion_group_key(assertion: VexAssertion) -> _Spdx3GroupKey:
         analysis_detail=assertion.analysis_detail,
         action_statement=assertion.action_statement or "",
         impact_statement=assertion.impact_statement or "",
+        justification=assertion.justification.value if assertion.justification else "",
         fixed_version=assertion.fixed_version or "",
         remediation_category=(
             assertion.remediation_category.value
@@ -581,7 +597,7 @@ def _validate_impact(assertion: VexAssertion, *, state: VexAnalysisState) -> Non
         msg = "SPDX impact_statement must not be empty"
         raise Spdx3RenderError(msg)
     if state in {VexAnalysisState.FALSE_POSITIVE, VexAnalysisState.NOT_AFFECTED}:
-        if impact is None:
+        if impact is None and assertion.justification is None:
             msg = "SPDX false_positive and not_affected findings require an impact_statement"
             raise Spdx3RenderError(msg)
         return

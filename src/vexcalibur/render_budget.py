@@ -88,6 +88,7 @@ class RenderInputBudget:
             finding.analysis_detail,
             finding.action_statement,
             finding.impact_statement,
+            finding.justification,
             finding.fixed_version,
         ):
             self.add_text(value)

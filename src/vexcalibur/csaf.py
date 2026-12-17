@@ -369,6 +369,7 @@ def _assertion_sort_key(assertion: VexAssertion) -> tuple[str, ...]:
         else "",
         assertion.action_statement or "",
         assertion.impact_statement or "",
+        assertion.justification or "",
         assertion.fixed_version or "",
         assertion.remediation_category.value
         if isinstance(assertion.remediation_category, VexRemediationCategory)
@@ -449,7 +450,7 @@ def _validate_impact(assertion: VexAssertion, *, state: VexAnalysisState) -> Non
         msg = "CSAF impact_statement must not be empty"
         raise CsafRenderError(msg)
     if state in {VexAnalysisState.FALSE_POSITIVE, VexAnalysisState.NOT_AFFECTED}:
-        if impact is None:
+        if impact is None and assertion.justification is None:
             msg = "CSAF false_positive and not_affected findings require an impact_statement"
             raise CsafRenderError(msg)
         return
@@ -583,6 +584,7 @@ def _vulnerability(
     notes: dict[_NoteKey, set[str]] = defaultdict(set)
     remediations: dict[tuple[str, str], set[str]] = defaultdict(set)
     impacts: dict[str, set[str]] = defaultdict(set)
+    flags: dict[str, set[str]] = defaultdict(set)
     names_by_source_url: dict[str, set[str]] = defaultdict(set)
 
     for assertion in assertions:
@@ -602,9 +604,10 @@ def _vulnerability(
             remediations[(category.value, action)].add(product.product_id)
         elif state in {VexAnalysisState.FALSE_POSITIVE, VexAnalysisState.NOT_AFFECTED}:
             impact = assertion.impact_statement
-            if impact is None:
-                raise AssertionError("validated not-affected assertion lacks impact evidence")
-            impacts[impact].add(product.product_id)
+            if impact is not None:
+                impacts[impact].add(product.product_id)
+            if assertion.justification is not None:
+                flags[assertion.justification.value].add(product.product_id)
 
     vulnerability: dict[str, object] = {
         "notes": [
@@ -648,6 +651,10 @@ def _vulnerability(
                 "product_ids": sorted(remediations[(category, details)]),
             }
             for category, details in sorted(remediations)
+        ]
+    if flags:
+        vulnerability["flags"] = [
+            {"label": label, "product_ids": sorted(flags[label])} for label in sorted(flags)
         ]
     if impacts:
         vulnerability["threats"] = [

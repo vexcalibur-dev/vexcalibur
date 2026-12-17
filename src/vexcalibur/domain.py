@@ -37,6 +37,18 @@ class VexAnalysisState(str, Enum):
     NOT_AFFECTED = "not_affected"
 
 
+class VexJustification(str, Enum):
+    """Machine-readable reasons for a not_affected finding (OpenVEX vocabulary)."""
+
+    COMPONENT_NOT_PRESENT = "component_not_present"
+    VULNERABLE_CODE_NOT_PRESENT = "vulnerable_code_not_present"
+    VULNERABLE_CODE_NOT_IN_EXECUTE_PATH = "vulnerable_code_not_in_execute_path"
+    VULNERABLE_CODE_CANNOT_BE_CONTROLLED_BY_ADVERSARY = (
+        "vulnerable_code_cannot_be_controlled_by_adversary"
+    )
+    INLINE_MITIGATIONS_ALREADY_EXIST = "inline_mitigations_already_exist"
+
+
 class VexRemediationCategory(str, Enum):
     """Remediation categories that a VEX output format may represent."""
 
@@ -90,6 +102,7 @@ class VulnerabilityFinding:
         impact_statement: Reason the product is not affected, when applicable.
         fixed_version: First known fixed version, when applicable.
         remediation_category: Kind of remediation represented by the action.
+        justification: Machine-readable reason for a not_affected assessment.
     """
 
     id: str
@@ -104,6 +117,7 @@ class VulnerabilityFinding:
     impact_statement: str | None = None
     fixed_version: str | None = None
     remediation_category: VexRemediationCategory | None = None
+    justification: VexJustification | None = None
 
 
 class VulnerabilitySourceError(RuntimeError):

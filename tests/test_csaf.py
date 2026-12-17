@@ -23,6 +23,7 @@ from vexcalibur.document import VexDocument, vex_document_from_findings
 from vexcalibur.domain import (
     ComponentIdentity,
     VexAnalysisState,
+    VexJustification,
     VexRemediationCategory,
     VulnerabilityFinding,
 )
@@ -111,6 +112,18 @@ def _validate(document_json: str) -> dict[str, object]:
     assert document["product_tree"]["full_product_names"]
     assert document["vulnerabilities"]
     return document
+
+
+@pytest.mark.parametrize("reason", list(VexJustification))
+def test_csaf_justification_flags(reason: VexJustification) -> None:
+    finding = replace(_finding(state=VexAnalysisState.NOT_AFFECTED), justification=reason)
+    for impact in (None, "Feature disabled."):
+        document = _validate(_render(replace(finding, impact_statement=impact)))
+        vuln = document["vulnerabilities"][0]
+        assert vuln["flags"] == [
+            {"label": reason.value, "product_ids": vuln["product_status"]["known_not_affected"]}
+        ]
+        assert ("threats" in vuln) == (impact is not None)
 
 
 def test_render_csaf_matches_all_states_golden_and_official_schema() -> None:

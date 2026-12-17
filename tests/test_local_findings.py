@@ -17,6 +17,30 @@ from vexcalibur.vex import parse_timestamp
 FIXTURE_ROOT = Path(__file__).parent / "fixtures" / "sbom"
 
 
+@pytest.mark.parametrize(
+    ("state", "reason"),
+    [
+        ("not_affected", "code_not_reachable"),
+        ("not_affected", ""),
+        ("false_positive", "component_not_present"),
+        ("in_triage", "component_not_present"),
+        ("exploitable", "component_not_present"),
+        ("resolved", "component_not_present"),
+    ],
+)
+def test_invalid_justification(tmp_path: Path, state: str, reason: str) -> None:
+    path = tmp_path / "findings.json"
+    finding = {
+        "id": "CVE-2026-0001",
+        "component_ref": "component:django",
+        "analysis_state": state,
+        "justification": reason,
+    }
+    path.write_text(json.dumps({"findings": [finding]}), encoding="utf-8")
+    with pytest.raises(LocalFindingsError, match="justification"):
+        load_local_findings(path, components=())
+
+
 def test_load_local_findings_maps_component_ref_to_vex_finding(tmp_path: Path) -> None:
     findings_path = tmp_path / "findings.json"
     findings_path.write_text(
