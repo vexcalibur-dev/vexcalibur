@@ -54,8 +54,8 @@ Vexcalibur reads:
 | `versionInfo` | Version for an unversioned package URL. When both carry versions, their decoded values must match. |
 
 A finding's `component_ref` matches the package's `SPDXID` after surrounding
-whitespace is removed. A finding can instead use `purl` when exactly one
-inventory component has that package URL.
+whitespace is removed. A versioned `purl` also selects one package.
+Without a version, a package URL can {ref}`select several packages <matches-across-versions>`.
 
 Packages without package URLs are omitted. Equivalent package URL references
 within one package collapse; distinct package URLs are rejected. Duplicate
