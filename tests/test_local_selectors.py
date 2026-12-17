@@ -61,12 +61,11 @@ def test_offline_generation_keeps_each_matched_product(tmp_path: Path) -> None:
         ("first", FIRST),
         ("second", SECOND),
     ]
-    statements = json.loads(result.rendered_document)["statements"]
+    (statement,) = json.loads(result.rendered_document)["statements"]
+    assert statement["status"] == "not_affected"
     assert [
-        (statement["status"], product["@id"], product["identifiers"]["purl"])
-        for statement in statements
-        for product in statement["products"]
-    ] == [("not_affected", FIRST, FIRST), ("not_affected", SECOND, SECOND)]
+        (product["@id"], product["identifiers"]["purl"]) for product in statement["products"]
+    ] == [(FIRST, FIRST), (SECOND, SECOND)]
 
 
 @pytest.mark.parametrize(
