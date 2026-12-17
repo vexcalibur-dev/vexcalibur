@@ -114,18 +114,6 @@ def _validate(document_json: str) -> dict[str, object]:
     return document
 
 
-@pytest.mark.parametrize("reason", list(VexJustification))
-def test_csaf_justification_flags(reason: VexJustification) -> None:
-    finding = replace(_finding(state=VexAnalysisState.NOT_AFFECTED), justification=reason)
-    for impact in (None, "Feature disabled."):
-        document = _validate(_render(replace(finding, impact_statement=impact)))
-        vuln = document["vulnerabilities"][0]
-        assert vuln["flags"] == [
-            {"label": reason.value, "product_ids": vuln["product_status"]["known_not_affected"]}
-        ]
-        assert ("threats" in vuln) == (impact is not None)
-
-
 def test_render_csaf_matches_all_states_golden_and_official_schema() -> None:
     generated = generate_vex_from_local_findings(
         input_file=FIXTURE_ROOT / "sbom" / "cyclonedx-json-simple.json",
@@ -154,7 +142,6 @@ def test_render_csaf_matches_all_states_golden_and_official_schema() -> None:
             "summary": "Initial version.",
         }
     ]
-
     vulnerabilities = document["vulnerabilities"]
     assert [vulnerability["cve"] for vulnerability in vulnerabilities] == [
         "CVE-2026-0001",
@@ -715,6 +702,18 @@ def test_csaf_rejects_invalid_finding_text(
 ) -> None:
     with pytest.raises(CsafRenderError, match=field_name):
         _render(finding)
+
+
+@pytest.mark.parametrize("reason", list(VexJustification))
+def test_csaf_justification_flags(reason: VexJustification) -> None:
+    finding = replace(_finding(state=VexAnalysisState.NOT_AFFECTED), justification=reason)
+    for impact in (None, "Feature disabled."):
+        document = _validate(_render(replace(finding, impact_statement=impact)))
+        vuln = document["vulnerabilities"][0]
+        assert vuln["flags"] == [
+            {"label": reason.value, "product_ids": vuln["product_status"]["known_not_affected"]}
+        ]
+        assert ("threats" in vuln) == (impact is not None)
 
 
 def test_csaf_rejects_invalid_python_justifications() -> None:
