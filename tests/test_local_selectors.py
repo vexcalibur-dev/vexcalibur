@@ -157,6 +157,22 @@ def test_selector_must_not_widen(tmp_path: Path, selector: dict[str, str], error
         )
 
 
+@pytest.mark.parametrize("package", ["pkg:oci/demo", "pkg:huggingface/demo"])
+def test_empty_version_cannot_override_a_selector(tmp_path: Path, package: str) -> None:
+    components = (_component("plain", package), _component("versioned", f"{package}@abc"))
+    selector = {"id": "A", "purl": package, "analysis_detail": "broad"}
+    exact = {"id": "A", "purl": f"{package}@ABC", "analysis_detail": "exact"}
+    matches = local.load_local_findings(_write(tmp_path, selector, exact), components=components)
+    assert [(f.component_ref, f.analysis_detail) for f in matches] == [
+        ("versioned", "exact"),
+        ("plain", "broad"),
+    ]
+    with pytest.raises(LocalFindingsError, match="empty version"):
+        local.load_local_findings(
+            _write(tmp_path, selector, {**exact, "purl": f"{package}@%20"}), components=components
+        )
+
+
 def test_reject_ambiguous_product_even_with_other_matches(tmp_path: Path) -> None:
     with pytest.raises(LocalFindingsError, match="matches multiple components"):
         local.load_local_findings(
@@ -185,6 +201,26 @@ def test_separate_version_must_not_merge_products(tmp_path: Path) -> None:
     assert [finding.component_ref for finding in matches] == ["exact"]
 
 
+def test_malformed_separate_version_only_matters_for_a_matching_selector(tmp_path: Path) -> None:
+    separate = ComponentIdentity(
+        ref="separate",
+        name="libsqlite3-0",
+        purl=PackageURL.from_string(f"{PACKAGE}?arch=arm64"),
+        version="\ud800",
+    )
+    components = (_component("first", FIRST), separate)
+    for purl in (FIRST, f"{PACKAGE}?arch=amd64"):
+        matches = local.load_local_findings(
+            _write(tmp_path, {"id": "A", "purl": purl}), components=components
+        )
+        assert [finding.component_ref for finding in matches] == ["first"]
+
+    with pytest.raises(LocalFindingsError, match=r"invalid version.*'separate'"):
+        local.load_local_findings(
+            _write(tmp_path, {"id": "A", "purl": f"{PACKAGE}?arch=arm64"}), components=components
+        )
+
+
 def test_ref_disambiguates_an_unversioned_purl_without_expanding(tmp_path: Path) -> None:
     matches = local.load_local_findings(
         _write(tmp_path, {"id": "A", "component_ref": "second", "purl": PACKAGE}),
@@ -209,6 +245,15 @@ def test_reject_overlapping_selectors(tmp_path: Path) -> None:
             ),
             components=(_component("first", FIRST),),
         )
+
+
+def test_comparison_limit_counts_qualifier_misses_across_selectors(tmp_path: Path) -> None:
+    components = tuple(_component(str(i), f"{PACKAGE}@1?build={i}") for i in range(1000))
+    selectors = [{"id": "A", "purl": f"{PACKAGE}?build={i}"} for i in range(101)]
+    matches = local.load_local_findings(_write(tmp_path, *selectors[:100]), components=components)
+    assert [finding.component_ref for finding in matches] == [str(i) for i in range(100)]
+    with pytest.raises(LocalFindingsError, match="exceeds 100000 candidate comparisons"):
+        local.load_local_findings(_write(tmp_path, *selectors), components=components)
 
 
 def test_bound_matches_before_overrides(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

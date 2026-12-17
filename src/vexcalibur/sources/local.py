@@ -34,6 +34,7 @@ from vexcalibur.url_policy import UrlUserinfoError, reject_url_userinfo
 
 MAX_LOCAL_FINDINGS_BYTES = 5 * 1024 * 1024
 MAX_LOCAL_FINDINGS = 10_000
+MAX_CANDIDATE_COMPARISONS = 100_000
 LOCAL_SOURCE_NAME = "Local"
 LOCAL_SOURCE_URL = "https://vexcalibur.dev/sources/local"
 LOCAL_ANALYSIS_DETAIL = "Provided by local findings file; manual exploitability analysis required."
@@ -88,11 +89,11 @@ class _LocalFindingModel(BaseModel):
         except ValueError as exc:
             msg = f"not a valid package URL: {exc}"
             raise ValueError(msg) from exc
-        if purl.version is None:
+        if not purl.version:
             # Normalization can silently drop restrictions from a selector.
             location, fragment, _ = value.partition("#")
             package, query, qualifiers = location.partition("?")
-            if "@" in package.rsplit("/", 1)[-1]:
+            if purl.version == "" or "@" in package.rsplit("/", 1)[-1]:
                 raise ValueError("package URL has an empty version")
             if query and len(purl.qualifiers) != len(qualifiers.split("&")):
                 raise ValueError("package URL has empty or duplicate qualifiers")
@@ -295,7 +296,8 @@ class _ComponentIndex:
         self.by_ref: dict[str, str] = {}
         self.by_purl: dict[str, list[str]] = defaultdict(list)
         self.by_package: dict[_PackageKey, list[tuple[str, PackageURL]]] = defaultdict(list)
-        self.with_version: dict[str, str] = {}
+        self.unchecked_versions: dict[str, str] = {}
+        self.comparisons = 0
         for component in components:
             purl = component.purl.to_string()
             if component.ref in self.by_ref:
@@ -304,9 +306,7 @@ class _ComponentIndex:
             if purl not in self.by_purl:
                 self.by_package[_package_key(component.purl)].append((purl, component.purl))
                 if component.purl.version is None and component.version:
-                    self.with_version[purl] = component.purl._replace(
-                        version=component.version
-                    ).to_string()
+                    self.unchecked_versions[purl] = component.version
             self.by_purl[purl].append(component.ref)
 
     def exact(self, model: _LocalFindingModel, path: Path) -> tuple[str, str]:
@@ -328,22 +328,42 @@ class _ComponentIndex:
         return model.component_ref, purl
 
     def select(self, selector: PackageURL, path: Path) -> Iterator[tuple[str, str]]:
+        candidates = self.by_package.get(_package_key(selector), [])
+        self.comparisons += len(candidates)
+        if self.comparisons > MAX_CANDIDATE_COMPARISONS:
+            msg = f"Local findings {path} exceeds {MAX_CANDIDATE_COMPARISONS} candidate comparisons"
+            raise LocalFindingsError(msg)
+
         matched = False
-        for purl, candidate in self.by_package.get(_package_key(selector), []):
+        for purl, candidate in candidates:
             if selector.qualifiers.items() <= candidate.qualifiers.items():
-                # Renderers can add the separate SBOM version to a product URL.
-                versioned = self.with_version.get(purl)
-                if versioned and versioned != purl and versioned in self.by_purl:
-                    msg = (
-                        f"Local findings {path} matches multiple components for product "
-                        f"{versioned!r}; use component_ref"
-                    )
-                    raise LocalFindingsError(msg)
+                ref = self._unique_ref(purl, path)
+                self._check_product_version(purl, candidate, ref, path)
                 matched = True
-                yield self._unique_ref(purl, path), purl
+                yield ref, purl
         if not matched:
             msg = f"Local findings {path} references unknown purl {selector.to_string()!r}"
             raise LocalFindingsError(msg)
+
+    def _check_product_version(
+        self, purl: str, candidate: PackageURL, ref: str, path: Path
+    ) -> None:
+        # Renderers can add the separate SBOM version. Check each matched URL only once.
+        version = self.unchecked_versions.get(purl)
+        if version is None:
+            return
+        try:
+            versioned = candidate._replace(version=version).to_string()
+        except ValueError as exc:
+            msg = f"Local findings {path} encountered an invalid version for component_ref {ref!r}"
+            raise LocalFindingsError(msg) from exc
+        if versioned != purl and versioned in self.by_purl:
+            msg = (
+                f"Local findings {path} matches multiple components for product "
+                f"{versioned!r}; use component_ref"
+            )
+            raise LocalFindingsError(msg)
+        del self.unchecked_versions[purl]
 
     def _unique_ref(self, purl: str, path: Path) -> str:
         matches = self.by_purl.get(purl, [])

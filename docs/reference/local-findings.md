@@ -86,6 +86,10 @@ contract](csaf-output.md) for all state and evidence mappings.
 Each finding needs a `component_ref`, a `purl`, or both. If any finding
 matches nothing, generation stops.
 
+Omitting the version and supplying an empty one have different meanings.
+For example, `pkg:oci/demo` matches across versions on its own, but
+Vexcalibur rejects `pkg:oci/demo@%20` because the version is blank.
+
 ### Exact matches
 
 `component_ref` selects one component by its CycloneDX `bom-ref`, SPDX 2.3
@@ -145,8 +149,16 @@ Generation stops in these cases:
   matching across versions, Vexcalibur also checks whether adding the
   SBOM's separate version would give two products the same URL. Use
   `component_ref` to distinguish them.
+- Vexcalibur can't encode a matched component's separate version in its
+  package URL. This check applies only when matching across versions and
+  only if the component's URL lacks a version.
 - Two findings without versions still cover the same component and ID after
   exact matches take precedence. Vexcalibur doesn't choose by qualifier count.
 - The file selects more than 10,000 component matches in total. Each exact
   finding counts once. Each match across versions counts even if an exact
   finding replaces it.
+- Matching across versions requires more than 100,000 comparisons per file.
+  Each selector counts once against each distinct SBOM package URL with the
+  same type, namespace, name, and subpath, even when the qualifiers differ.
+  For example, 100 selectors that each check 1,000 URLs reach the limit
+  even if each selector matches only one component.
