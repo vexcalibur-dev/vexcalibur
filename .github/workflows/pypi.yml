@@ -217,7 +217,7 @@ jobs:
       wheel_sha256: ${{ steps.distributions.outputs.wheel_sha256 }}
     steps:
       - name: Checkout exact release commit
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -237,7 +237,7 @@ jobs:
           fi
 
       - name: Set up uv
-        uses: astral-sh/setup-uv@11f9893b081a58869d3b5fccaea48c9e9e46f990 # v8.3.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version-file: .tool-versions
           enable-cache: false
@@ -247,15 +247,15 @@ jobs:
         run: uv sync --frozen
 
       - name: Set up Go
-        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: tests/integration/openvex-go/go.mod
           cache-dependency-path: tests/integration/openvex-go/go.sum
 
       - name: Set up Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24.14.1"
+          node-version: "26.15.0"
           cache: npm
           cache-dependency-path: tests/integration/csaf-validator/package-lock.json
 
@@ -526,7 +526,7 @@ jobs:
       - name: Upload only missing verified distributions
         id: upload
         if: steps.select.outputs.publish_needed == 'true'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: verified-pypi-dist-${{ needs.resolve.outputs.sha }}
           path: ${{ runner.temp }}/verified-pypi-dist/
@@ -547,7 +547,7 @@ jobs:
       id-token: write
     steps:
       - name: Download verified missing distributions
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: verified-pypi-dist-${{ needs.validation.outputs.sha }}
           path: dist/
@@ -766,7 +766,7 @@ jobs:
           done < <(find "${DIST_DIR}" -mindepth 1 -maxdepth 1 -type f -print0 | sort -z)
 
       - name: Publish distributions
-        uses: pypa/gh-action-pypi-publish@cef221092ed1bacb1cc03d23a2d87d1d172e277b # v1.14.0
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist/
 
