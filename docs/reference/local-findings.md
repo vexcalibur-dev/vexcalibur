@@ -34,7 +34,7 @@ The top-level value is an object with one required `findings` array. Unknown fie
 | --- | --- | --- | --- |
 | `id` | Yes | — | Non-empty vulnerability identifier. |
 | `component_ref` | One selector required | — | Non-empty component reference from the parsed SBOM. |
-| `purl` | One selector required | — | Valid package URL that matches exactly one parsed component. |
+| `purl` | One selector required | — | Package URL. Without a version, it can match several components. |
 | `source_name` | No | `Local` | Non-empty string. |
 | `source_url` | No | `https://vexcalibur.dev/sources/local` | HTTP or HTTPS URL with a host and no username or password. CSAF output also requires ASCII RFC 3986 syntax. |
 | `description` | No | Omitted | Nonblank text describing the vulnerability. OpenVEX writes it to `vulnerability.description`. |
@@ -116,12 +116,82 @@ For example, the line for the first value is `Justification: component_not_prese
 
 ## Component matching
 
-At least one of `component_ref` and `purl` is required.
+Each finding needs a `component_ref`, a `purl`, or both. If any finding
+matches nothing, generation stops.
 
-For local CycloneDX input, `component_ref` is the component's `bom-ref`. For GitHub SPDX input, it is the package `SPDXID` when present and otherwise the package URL.
+Omitting the version and supplying an empty one have different meanings.
+For example, `pkg:oci/demo` matches across versions on its own, but
+Vexcalibur rejects `pkg:oci/demo@%20` because the version is blank.
 
-For local SPDX 3 input, `component_ref` is the package's nonblank `spdxId`
-with outer whitespace removed. A missing or blank `spdxId` falls back to the
-canonical package URL.
+### Exact matches
 
-When both selectors appear, they must identify the same component. A package URL that appears under more than one component reference is ambiguous and rejected; use `component_ref` in that case.
+`component_ref` selects one component by its CycloneDX `bom-ref`, SPDX 2.3
+`SPDXID` (including GitHub), or SPDX 3 `spdxId`. Vexcalibur trims surrounding
+whitespace from SPDX IDs. If the reference is missing, Vexcalibur uses the
+canonical package URL instead.
+
+A versioned `purl` must match the component's entire canonical package URL,
+including qualifiers and subpath. The same rule applies whenever you supply
+both fields. In that case, `purl` checks the referenced component and never
+selects additional components.
+
+(matches-across-versions)=
+### Matches across versions
+
+```{warning}
+A `not_affected` finding without a version also covers future versions
+that nobody has reviewed. Omit the version only when the reason holds
+across releases. If the review depends on a particular fix, keep the version.
+```
+
+On its own, a `purl` without a version matches every component with the same
+type, namespace, name, and subpath. Each qualifier you include must match.
+Qualifiers you omit can have any value or be absent.
+
+For example, this review covers every Debian build of `libsqlite3-0` for
+`amd64` in the SBOM, except that version `3.45` with the exact qualifiers
+shown stays in triage:
+
+```json
+{
+  "findings": [
+    {
+      "id": "CVE-2026-0001",
+      "purl": "pkg:deb/debian/libsqlite3-0?arch=amd64",
+      "analysis_state": "not_affected",
+      "impact_statement": "The application never imports SQLite."
+    },
+    {
+      "id": "CVE-2026-0001",
+      "purl": "pkg:deb/debian/libsqlite3-0@3.45?arch=amd64&distro=debian",
+      "analysis_state": "in_triage"
+    }
+  ]
+}
+```
+
+An exact finding replaces the whole review for that component and vulnerability
+ID, regardless of file order. Other IDs and components keep their own reviews.
+Vexcalibur produces one finding per match with the component's reference and
+full package URL. Formats can group products that share a review, as
+[OpenVEX does](openvex-output.md).
+
+Generation stops in these cases:
+
+- A `purl` alone matches two references with the same package URL. When
+  matching across versions, Vexcalibur also checks whether adding the
+  SBOM's separate version would give two products the same URL. Use
+  `component_ref` to distinguish them.
+- Vexcalibur can't encode a matched component's separate version in its
+  package URL. This check applies only when matching across versions and
+  only if the component's URL lacks a version.
+- Two findings without versions still cover the same component and ID after
+  exact matches take precedence. Vexcalibur doesn't choose by qualifier count.
+- The file selects more than 10,000 component matches in total. Each exact
+  finding counts once. Each match across versions counts even if an exact
+  finding replaces it.
+- Matching across versions requires more than 100,000 comparisons per file.
+  Each selector counts once against each distinct SBOM package URL with the
+  same type, namespace, name, and subpath, even when the qualifiers differ.
+  For example, 100 selectors that each check 1,000 URLs reach the limit
+  even if each selector matches only one component.

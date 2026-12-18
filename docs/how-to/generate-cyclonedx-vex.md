@@ -29,7 +29,10 @@ vexcalibur generate \
   --output /tmp/vexcalibur-vex.json
 ```
 
-This mode does not contact OSV. A finding must identify an SBOM component by `component_ref` or by a package URL that occurs only once. See the [local findings format](../reference/local-findings.md).
+This mode does not contact OSV. Use `component_ref` or a versioned `purl` to
+select one component. Before omitting the version, check the
+{ref}`rules for matching across versions <matches-across-versions>` in the
+[local findings format](../reference/local-findings.md).
 
 When the inventory comes from `--github-repo`, omit `--offline` because fetching the SBOM uses the network. `--findings-file` still selects local findings and prevents an OSV request.
 
