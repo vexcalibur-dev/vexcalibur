@@ -13,6 +13,9 @@ from vexcalibur.json_boundary import StrictJsonError, strict_json_loads
 from vexcalibur.sbom import MAX_COMPONENTS, SbomError, _read_sbom_bytes, _sbom_json_error_message
 
 SUPPORTED_SPDX2_VERSION = "SPDX-2.3"
+# The GitHub filter checks package type before checking the repository SPDX ID.
+# Probe that ID for PURL-less packages without adding a PURL to the inventory.
+_GITHUB_REPOSITORY_PROBE = PackageURL(type="github", name="repository")
 
 
 def load_spdx2_sbom(path: Path) -> tuple[ComponentIdentity, ...]:
@@ -89,16 +92,20 @@ def _spdx2_package_identity(
         raise SbomError(msg)
 
     purl = _spdx2_package_purl(package, source=source)
-    if purl is None:
-        if missing_purl is not None:
-            missing_purl(package.get("SPDXID"), package.get("name"))
+    if purl is None and missing_purl is None:
         return None
 
     spdx_id = package.get("SPDXID")
     if spdx_id is not None and not isinstance(spdx_id, str):
         msg = f"{source} package SPDXID values must be strings"
         raise SbomError(msg)
-    if skip_package is not None and skip_package(spdx_id, purl):
+    if spdx_id is not None:
+        spdx_id = spdx_id.strip() or None
+    if skip_package is not None and skip_package(spdx_id, purl or _GITHUB_REPOSITORY_PROBE):
+        return None
+    if purl is None:
+        if missing_purl is not None:
+            missing_purl(spdx_id, package.get("name"))
         return None
 
     name = package.get("name")
@@ -111,7 +118,7 @@ def _spdx2_package_identity(
         msg = f"{source} package versionInfo values must be strings"
         raise SbomError(msg)
 
-    ref = spdx_id.strip() if isinstance(spdx_id, str) and spdx_id.strip() else purl.to_string()
+    ref = spdx_id or purl.to_string()
     try:
         return ComponentIdentity(
             ref=ref,
@@ -145,9 +152,9 @@ def _spdx2_package_purl(package: dict[str, Any], *, source: str) -> PackageURL |
         try:
             package_url = PackageURL.from_string(reference_locator)
             canonical_purl = package_url.to_string()
-        except ValueError as exc:
-            msg = f"{source} package purl is invalid: {exc}"
-            raise SbomError(msg) from exc
+        except ValueError:
+            msg = f"{source} package purl is invalid"
+            raise SbomError(msg) from None
         package_urls[canonical_purl] = package_url
     if len(package_urls) > 1:
         msg = f"{source} package has multiple distinct package URL references"

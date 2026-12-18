@@ -172,9 +172,9 @@ def _bom_from_raw_json(raw_bom: Any, *, path: Path) -> Bom:
 
     try:
         bom = Bom.from_json(data=raw_bom)  # type: ignore[attr-defined]
-    except (CycloneDxException, KeyError, RecursionError, TypeError, ValueError) as exc:
-        msg = f"SBOM {path} is not a supported CycloneDX JSON document: {exc}"
-        raise SbomError(msg) from exc
+    except (AttributeError, CycloneDxException, KeyError, RecursionError, TypeError, ValueError):
+        msg = f"SBOM {path} is not a supported CycloneDX JSON document"
+        raise SbomError(msg) from None
     return cast(Bom, bom)
 
 
@@ -197,9 +197,9 @@ def _parse_cyclonedx_xml(raw_content: bytes, *, path: Path) -> Bom:
         RecursionError,
         TypeError,
         ValueError,
-    ) as exc:
-        msg = f"SBOM {path} is not a supported CycloneDX XML document: {exc}"
-        raise SbomError(msg) from exc
+    ):
+        msg = f"SBOM {path} is not a supported CycloneDX XML document"
+        raise SbomError(msg) from None
     if bom is None:
         return Bom()
     return cast(Bom, bom)
@@ -269,35 +269,42 @@ def _validate_cyclonedx_json_shape(raw_bom: Any, *, path: Path) -> None:
     if not isinstance(metadata, dict):
         msg = f"SBOM {path} field 'metadata' must be an object when present"
         raise SbomError(msg)
-    if metadata.get("component") is not None:
-        _validate_raw_component_tree(metadata["component"], path=path, depth=0)
+    # Check explicit references before the model can collapse identical components.
+    seen_refs: set[str] = set()
+    if "component" in metadata:
+        _validate_raw_component_tree(metadata["component"], path=path, depth=0, seen_refs=seen_refs)
     components = raw_bom.get("components", [])
     if not isinstance(components, list):
         msg = f"SBOM {path} field 'components' must be a list when present"
         raise SbomError(msg)
     for component in components:
-        _validate_raw_component_tree(component, path=path, depth=0)
+        _validate_raw_component_tree(component, path=path, depth=0, seen_refs=seen_refs)
 
 
-def _validate_raw_component_tree(component: Any, *, path: Path, depth: int) -> None:
+def _validate_raw_component_tree(
+    component: Any, *, path: Path, depth: int, seen_refs: set[str]
+) -> None:
     if depth > MAX_COMPONENT_DEPTH:
         msg = f"SBOM {path} exceeds the component nesting limit of {MAX_COMPONENT_DEPTH}"
         raise SbomError(msg)
     _validate_raw_component(component, path=path)
-    child_components = component.get("components", []) if isinstance(component, dict) else []
+    _validate_unique_component_ref(component, seen_refs=seen_refs, path=path)
+    child_components = component.get("components", [])
     if not isinstance(child_components, list):
         msg = f"SBOM {path} component field 'components' must be a list when present"
         raise SbomError(msg)
     for child_component in child_components:
-        _validate_raw_component_tree(child_component, path=path, depth=depth + 1)
+        _validate_raw_component_tree(
+            child_component, path=path, depth=depth + 1, seen_refs=seen_refs
+        )
 
 
 def _validate_raw_component(component: Any, *, path: Path) -> None:
-    if component is None:
-        return
     if not isinstance(component, dict):
         msg = f"SBOM {path} components must be objects"
         raise SbomError(msg)
+    if "bom-ref" in component and not isinstance(component["bom-ref"], str):
+        raise SbomError(f"SBOM {path} component bom-ref values must be strings")
     if "purl" in component and not isinstance(component["purl"], str):
         msg = f"SBOM {path} component package URLs must be strings"
         raise SbomError(msg)
@@ -367,7 +374,7 @@ def _validate_cyclonedx_xml_components(
         if component_count > MAX_COMPONENTS:
             msg = f"SBOM {path} contains more than {MAX_COMPONENTS} components"
             raise SbomError(msg)
-        _validate_unique_xml_component_ref(component, seen_refs=seen_refs, path=path)
+        _validate_unique_component_ref(component, seen_refs=seen_refs, path=path)
         _validate_xml_component_type(component.get("type"), spec_version=spec_version, path=path)
         stack.extend(
             (child_component, depth + 1)
@@ -378,12 +385,12 @@ def _validate_cyclonedx_xml_components(
         )
 
 
-def _validate_unique_xml_component_ref(component: Any, *, seen_refs: set[str], path: Path) -> None:
+def _validate_unique_component_ref(component: Any, *, seen_refs: set[str], path: Path) -> None:
     component_ref = component.get("bom-ref")
     if not isinstance(component_ref, str) or component_ref.strip() == "":
         return
     if component_ref in seen_refs:
-        msg = f"SBOM {path} contains duplicate component bom-ref values: {component_ref}"
+        msg = f"SBOM {path} contains duplicate component bom-ref values"
         raise SbomError(msg)
     seen_refs.add(component_ref)
 
