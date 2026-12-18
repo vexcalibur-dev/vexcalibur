@@ -27,9 +27,6 @@ from vexcalibur.openvex_revision import (
     validate_iri,
 )
 from vexcalibur.openvex_revision import (
-    OPENVEX_SPEC_VERSION as OPENVEX_SPEC_VERSION,
-)
-from vexcalibur.openvex_revision import (
     OpenVexRenderError as OpenVexRenderError,
 )
 from vexcalibur.render import VexRenderError
