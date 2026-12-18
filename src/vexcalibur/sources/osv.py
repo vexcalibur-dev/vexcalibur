@@ -7,6 +7,7 @@ import time
 import unicodedata
 import zlib
 from collections.abc import Iterator, Mapping
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from ipaddress import ip_address
@@ -126,14 +127,22 @@ class _VulnerabilityAccumulator:
 
 
 @dataclass
-class _OsvOperationBudget:
-    """Mutable byte and wall-clock budgets shared by one client operation."""
+class _OsvOperation:
+    """Connection pool and cumulative limits for one bounded lookup."""
 
+    client: OsvClient
+    http: httpx.Client
     deadline: float
     max_total_decoded_response_bytes: int
     max_total_encoded_response_bytes: int
     decoded_response_bytes: int = 0
     encoded_response_bytes: int = 0
+
+    def query_batch_packages(self, queries: list[OsvPackageQuery]) -> list[OsvQueryResult]:
+        return self.client._query_batch_packages(queries, self)
+
+    def get_vulnerability(self, vulnerability_id: str) -> OsvVulnerability:
+        return self.client._get_vulnerability(vulnerability_id, self)
 
     def remaining_seconds(self) -> float:
         remaining = self.deadline - time.monotonic()
@@ -241,12 +250,14 @@ class OsvClient:
 
     def query(self, purl: PackageURL, *, version: str | None = None) -> OsvQueryResult:
         """Query OSV for one package URL."""
-        query = OsvPackageQuery(purl=purl, version=version)
+        with self.operation() as operation:
+            return self._query(OsvPackageQuery(purl=purl, version=version), operation)
+
+    def _query(self, query: OsvPackageQuery, budget: _OsvOperation) -> OsvQueryResult:
         accumulator = _VulnerabilityAccumulator()
         total_vulnerabilities = 0
         page_token: str | None = None
         seen_page_tokens: set[str] = set()
-        budget = self._operation_budget()
 
         for _ in range(self._max_pages):
             response = self._post(
@@ -255,7 +266,7 @@ class OsvClient:
                 budget=budget,
             )
             new_vulnerability_count = _parse_vulnerability_summaries(
-                _get_optional_list_field(response, "vulns"),
+                _query_vulnerabilities(response),
                 accumulator=accumulator,
                 max_unique=self._max_vulnerabilities_per_query,
                 max_id_length=self._max_vulnerability_id_length,
@@ -285,9 +296,9 @@ class OsvClient:
             raise OsvResponseError(msg)
 
         return OsvQueryResult(
-            purl=purl.to_string(),
+            purl=query.purl.to_string(),
             vulnerabilities=tuple(accumulator.summaries),
-            version=version,
+            version=query.version,
         )
 
     def query_batch(self, purls: list[PackageURL]) -> list[OsvQueryResult]:
@@ -296,10 +307,11 @@ class OsvClient:
 
     def query_batch_packages(self, queries: list[OsvPackageQuery]) -> list[OsvQueryResult]:
         """Query OSV for packages using the batch endpoint."""
-        return self._query_batch_packages(queries, self._operation_budget())
+        with self.operation() as operation:
+            return operation.query_batch_packages(queries)
 
     def _query_batch_packages(
-        self, queries: list[OsvPackageQuery], budget: _OsvOperationBudget
+        self, queries: list[OsvPackageQuery], budget: _OsvOperation
     ) -> list[OsvQueryResult]:
         if not queries:
             return []
@@ -379,11 +391,10 @@ class OsvClient:
 
     def get_vulnerability(self, vulnerability_id: str) -> OsvVulnerability:
         """Fetch a full OSV vulnerability by ID."""
-        return self._get_vulnerability(vulnerability_id, self._operation_budget())
+        with self.operation() as operation:
+            return operation.get_vulnerability(vulnerability_id)
 
-    def _get_vulnerability(
-        self, vulnerability_id: str, budget: _OsvOperationBudget
-    ) -> OsvVulnerability:
+    def _get_vulnerability(self, vulnerability_id: str, budget: _OsvOperation) -> OsvVulnerability:
         canonical_id = _validate_vulnerability_id(
             vulnerability_id,
             max_length=self._max_vulnerability_id_length,
@@ -402,14 +413,27 @@ class OsvClient:
         )
         return OsvVulnerability(id=vulnerability_id, raw=response)
 
-    def _operation_budget(self) -> _OsvOperationBudget:
-        return _OsvOperationBudget(
-            deadline=time.monotonic() + self._operation_timeout,
-            max_total_decoded_response_bytes=self._max_total_response_bytes,
-            max_total_encoded_response_bytes=self._max_total_encoded_response_bytes,
+    @contextmanager
+    def operation(self) -> Iterator[_OsvOperation]:
+        """Share one deadline, byte budget and HTTP client across related requests."""
+        deadline = time.monotonic() + self._operation_timeout
+        pool = (
+            nullcontext(self._client)
+            if self._client is not None
+            else httpx.Client(headers=self._headers)
         )
+        with pool as http:
+            operation = _OsvOperation(
+                client=self,
+                http=http,
+                deadline=deadline,
+                max_total_decoded_response_bytes=self._max_total_response_bytes,
+                max_total_encoded_response_bytes=self._max_total_encoded_response_bytes,
+            )
+            yield operation
+            operation.remaining_seconds()
 
-    def _get(self, path: str, *, budget: _OsvOperationBudget) -> dict[str, Any]:
+    def _get(self, path: str, *, budget: _OsvOperation) -> dict[str, Any]:
         return self._request_json("GET", path, budget=budget)
 
     def _post(
@@ -417,7 +441,7 @@ class OsvClient:
         path: str,
         payload: dict[str, Any],
         *,
-        budget: _OsvOperationBudget,
+        budget: _OsvOperation,
     ) -> dict[str, Any]:
         return self._request_json("POST", path, payload=payload, budget=budget)
 
@@ -427,40 +451,12 @@ class OsvClient:
         path: str,
         *,
         payload: dict[str, Any] | None = None,
-        budget: _OsvOperationBudget,
-    ) -> dict[str, Any]:
-        client = self._client
-        if client is not None:
-            return self._send_json_request(
-                client,
-                method,
-                path,
-                payload=payload,
-                budget=budget,
-            )
-
-        with httpx.Client(headers=self._headers) as owned_client:
-            return self._send_json_request(
-                owned_client,
-                method,
-                path,
-                payload=payload,
-                budget=budget,
-            )
-
-    def _send_json_request(
-        self,
-        client: httpx.Client,
-        method: str,
-        path: str,
-        *,
-        payload: dict[str, Any] | None,
-        budget: _OsvOperationBudget,
+        budget: _OsvOperation,
     ) -> dict[str, Any]:
         try:
             url = f"{self._base_url}{path}"
             request_timeout = min(self._timeout, budget.remaining_seconds())
-            with client.stream(
+            with budget.http.stream(
                 method,
                 url,
                 json=payload,
@@ -492,6 +488,7 @@ class OsvClient:
         if not isinstance(response_body, dict):
             msg = "OSV response body must be an object"
             raise OsvResponseError(msg)
+        _reject_osv_error(response_body)
 
         budget.remaining_seconds()
         return response_body
@@ -502,7 +499,7 @@ class OsvClient:
         *,
         method: str,
         path: str,
-        budget: _OsvOperationBudget,
+        budget: _OsvOperation,
     ) -> bytes:
         content_encoding = _content_encoding(response)
         declared_length = _content_length(response)
@@ -698,33 +695,28 @@ class OsvSource:
         """Fetch each matched advisory once under the batch's original budget."""
         queries = _required_queries(components)
         client = self._client()
-        budget = client._operation_budget()
-        findings = self._findings(components, client, queries, budget)
-        if len({finding.id for finding in findings}) > MAX_OSV_SCAN_ADVISORIES:
-            raise OsvResponseError("scan exceeds the OSV advisory lookup limit")
-        # The shared mapper sorts by advisory ID before component identity.
-        for advisory_id, group in groupby(findings, key=lambda finding: finding.id):
-            advisory = client._get_vulnerability(advisory_id, budget)
-            if advisory.id != advisory_id:
-                raise OsvResponseError("OSV returned a different advisory ID")
-            yield advisory, tuple(group)
-            budget.remaining_seconds()
+        with client.operation() as operation:
+            findings = self._findings(components, client, queries, operation)
+            if len({finding.id for finding in findings}) > MAX_OSV_SCAN_ADVISORIES:
+                raise OsvResponseError("scan exceeds the OSV advisory lookup limit")
+            # The shared mapper sorts by advisory ID before component identity.
+            for advisory_id, group in groupby(findings, key=lambda finding: finding.id):
+                advisory = operation.get_vulnerability(advisory_id)
+                if advisory.id != advisory_id:
+                    raise OsvResponseError("OSV returned a different advisory ID")
+                yield advisory, tuple(group)
 
     def _findings(
         self,
         components: tuple[ComponentIdentity, ...],
         client: OsvClient,
         queries: list[OsvPackageQuery],
-        budget: _OsvOperationBudget | None = None,
+        operation: _OsvOperation | None = None,
     ) -> tuple[VulnerabilityFinding, ...]:
         source_name, source_url, analysis_detail = self._provenance(client)
         return findings_from_osv_results(
             components=components,
-            results=(
-                client.query_batch_packages(queries)
-                if budget is None
-                else client._query_batch_packages(queries, budget)
-            ),
+            results=(operation or client).query_batch_packages(queries),
             source_name=source_name,
             source_url=source_url,
             analysis_detail=analysis_detail,
@@ -1167,7 +1159,7 @@ def _parse_batch_page_results(
     return [
         _BatchPageResult(
             new_vulnerability_count=_parse_vulnerability_summaries(
-                _get_optional_list_field(raw_result, "vulns"),
+                _query_vulnerabilities(raw_result),
                 accumulator=accumulator,
                 max_unique=max_vulnerabilities_per_query,
                 max_id_length=max_vulnerability_id_length,
@@ -1239,14 +1231,20 @@ def _comparable_timestamp(value: datetime) -> datetime:
     return value.astimezone(timezone.utc)
 
 
-def _get_optional_list_field(raw_value: Any, field_name: str) -> list[Any]:
+def _reject_osv_error(response: dict[str, Any]) -> None:
+    if "error" in response:
+        raise OsvResponseError("OSV response contains an explicit error")
+
+
+def _query_vulnerabilities(raw_value: Any) -> list[Any]:
     if not isinstance(raw_value, dict):
         msg = "OSV query batch result entries must be objects"
         raise OsvResponseError(msg)
 
-    field_value = raw_value.get(field_name, [])
+    _reject_osv_error(raw_value)
+    field_value = raw_value.get("vulns", [])
     if not isinstance(field_value, list):
-        msg = f"OSV response field '{field_name}' must be a list"
+        msg = "OSV response field 'vulns' must be a list"
         raise OsvResponseError(msg)
     return field_value
 
@@ -1291,12 +1289,10 @@ def _get_optional_timestamp_field(raw_value: Any, field_name: str) -> datetime |
         return None
     try:
         parsed = datetime.fromisoformat(field_value.replace("Z", "+00:00"))
-    except ValueError as exc:
+        return _comparable_timestamp(parsed)
+    except (ValueError, OverflowError) as exc:
         msg = f"OSV response field '{field_name}' must be an ISO-8601 timestamp"
         raise OsvResponseError(msg) from exc
-    if parsed.tzinfo is None:
-        return parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(timezone.utc)
 
 
 def _validate_vulnerability_id(
