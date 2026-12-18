@@ -83,11 +83,14 @@ setup.
 Renovate waits five days before it creates a branch for a normal dependency
 update. It requires a registry release timestamp and leaves pending updates off
 the branch and pull-request queues. Dependabot security fixes are not delayed.
-Core's isolated CSAF validator fixture is the only automated update path, and
-it waits fourteen days before Renovate can merge a minor or patch update.
+Renovate merges only one kind of update on its own: a minor or patch update to
+Core's isolated CSAF validator dependency, after the release is fourteen days
+old.
 
-Renovate titles GitHub Actions updates `ci(deps):` and CSAF validator fixture
-updates `build(deps-dev):`, so neither
+Renovate titles GitHub Actions updates `ci(deps):`, except the uv version in a
+`setup-uv` step, which joins the uv group below. It titles CSAF validator
+fixture updates and toolchain updates (the `.tool-versions` pins and Renovate's
+own `constraints.uv`) `build(deps-dev):`. None of them
 [publishes a release](publish-to-pypi.md). Every Python update, including
 `uv.lock` maintenance, uses `fix(deps):` and publishes a patch. Even a
 development-only update can move a `uv.lock` pin that a runtime dependency
@@ -97,6 +100,25 @@ merge a development-only update, run
 request and on `main`. It prints the runtime and `docs` extra pins. If the two
 outputs match, retitle the squash commit `build(deps-dev):` so it doesn't
 publish a release.
+
+A uv update changes every uv pin in one pull request: `.tool-versions`, the
+`constraints.uv` version that Renovate uses to write `uv.lock`, and the
+`version` of each `setup-uv` step in a job without a checkout. Every other
+`setup-uv` step reads `.tool-versions`. If the new uv writes `uv.lock`
+differently, that pull request fails `uv lock --check`. Run `uv lock` with the
+new version on its branch, and add a review revision as for any other
+`uv.lock` change.
+
+A Node.js update changes the `nodejs` line in `.tool-versions`, which every
+`setup-node` step reads. A major Node.js update also changes the CSAF
+validator's `engines` range, which names only the major version, in the same
+pull request. Renovate doesn't merge Node.js updates on its own.
+
+`tests/test_renovate_configuration.py` fails if a checkout-free `setup-uv` pin
+or `constraints.uv` differs from the uv version in `.tool-versions`, if a
+workflow sets a uv or Node.js version instead of reading `.tool-versions`, if
+the `engines` major differs from the Node.js major, or if `.tool-versions` pins
+anything other than an exact release.
 
 Each of the four repositories commits a `CODEOWNERS` file. [Core's
 file](https://github.com/vexcalibur-dev/vexcalibur/blob/main/.github/CODEOWNERS)

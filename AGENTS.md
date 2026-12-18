@@ -24,13 +24,18 @@ The implementation is Python. See the [internal requirements](docs/architecture/
 - Ruff, strict MyPy, Pytest, `actionlint`, `shellcheck`, `pip-audit`, and `detect-secrets`
 - Sphinx and MyST for the manual
 - Go 1.25.8 for the pinned OpenVEX interoperability check
-- Node 24 and npm for pinned CSAF schema and mandatory-test conformance
+- Node.js and npm for pinned CSAF schema and mandatory-test conformance
 
-`.tool-versions` pins uv, Node, `actionlint`, and `shellcheck`. The supported
-Python range is recorded in `pyproject.toml` and exercised by CI. The OpenVEX
-interoperability module records Go 1.25.8 and pins `go-vex` 0.2.8 in
-`tests/integration/openvex-go/go.mod`. CSAF conformance dependencies and their
-lockfile live in `tests/integration/csaf-validator/`.
+`.tool-versions` pins uv, Node.js, `actionlint`, and `shellcheck`, and Renovate
+updates those pins. Workflows read uv and Node.js from that file. Three pins
+can't read it and must follow it: `constraints.uv` in `renovate.json` and the
+`setup-uv` `version` in workflow jobs without a checkout equal the uv pin, and
+`engines.node` in `tests/integration/csaf-validator/package.json` is the
+Node.js major as `<major>.x`. `tests/test_renovate_configuration.py` checks
+all three. The supported Python range is recorded in `pyproject.toml` and exercised by CI.
+The OpenVEX interoperability module records Go 1.25.8 and pins `go-vex` 0.2.8
+in `tests/integration/openvex-go/go.mod`. CSAF conformance dependencies and
+their lockfile live in `tests/integration/csaf-validator/`.
 
 ## Common commands
 
