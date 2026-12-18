@@ -1,9 +1,9 @@
 # Design: matching packages against offline OSV snapshots
 
 > **Summary:** Can a disconnected runner discover advisory matches without
-> sending its inventory anywhere? Test OSV-Scanner against local exports
-> before building a matcher. Whether it can report coverage precisely enough
-> for VEX generation remains open.
+> sending its inventory anywhere? OSV-Scanner found matches offline but
+> didn't reliably distinguish partial coverage. Compare library-level
+> matching before choosing a runtime dependency.
 
 ## Record
 
@@ -85,9 +85,13 @@ the provider can't account for every requested package.
 
 ## Recommendation and validation
 
-Try the external matcher first with synthetic fixtures and networking
-disabled. Record the matcher version, snapshot digest and expected package
-pairs. Publish a matrix of tested ecosystems and range types before choosing
+The [disconnected scanner experiment](../planning/evidence/2026-12-18-offline-osv.md)
+found that a missing database could go unreported in JSON when another
+ecosystem had matches. Don't infer coverage from a process exit code or
+parse human diagnostics to reconstruct it. Compare a library that exposes
+per-package results with an adapter that checks coverage independently.
+
+Publish a matrix of tested ecosystems and range types before choosing
 a matcher. Once a provider exists, repeat the tests through the CLI and
 supported Python API and compare results, coverage and failures.
 
@@ -112,9 +116,8 @@ supported Python API and compare results, coverage and failures.
 - Can the operator verify the timestamp of each export? Check the source
   metadata and how the trusted manifest binds those dates to the digests.
   If freshness can't be established, don't activate the snapshot.
-- Can the matcher preserve component identity and expose every coverage
-  gap? If the fixture comparison fails, test an in-process library for
-  the affected ecosystem before writing version comparison code.
+- Can a library expose unsupported ranges and preserve component identity?
+  Repeat the fixture comparison before writing version comparison code.
 - Is an optional executable acceptable on all supported platforms?
   Measure installation size, peak memory and scan time on representative
   exports before the maintainer chooses a distribution method.
@@ -125,5 +128,6 @@ supported Python API and compare results, coverage and failures.
 
 ## Outcome
 
-2026-12-18: Proposed an offline matcher comparison. No runtime dependency,
-snapshot format or public interface has been selected.
+2026-12-18: The first comparison ruled out using scanner output alone
+as evidence of coverage. No runtime dependency, snapshot format or
+public interface has been selected.
