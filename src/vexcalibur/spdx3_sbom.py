@@ -7,11 +7,12 @@ from typing import Any
 
 from packageurl import PackageURL
 
-from vexcalibur.domain import ComponentIdentity, ComponentVersionError, MissingPurlHandler
+from vexcalibur.domain import ComponentIdentity, ComponentVersionError
 from vexcalibur.json_boundary import StrictJsonError, strict_json_loads
 from vexcalibur.sbom import (
     MAX_COMPONENTS,
     MAX_SBOM_BYTES,
+    MissingPurlHandler,
     SbomError,
     _read_sbom_bytes,
     _sbom_json_error_message,

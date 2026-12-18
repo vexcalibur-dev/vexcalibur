@@ -14,9 +14,9 @@ from urllib.parse import ParseResult, quote, urlparse
 import httpx
 from packageurl import PackageURL
 
-from vexcalibur.domain import ComponentIdentity, MissingPurlHandler
+from vexcalibur.domain import ComponentIdentity
 from vexcalibur.json_boundary import JsonFailureKind, StrictJsonError, strict_json_loads
-from vexcalibur.sbom import MAX_SBOM_BYTES, SbomError
+from vexcalibur.sbom import MAX_SBOM_BYTES, MissingPurlHandler, SbomError
 from vexcalibur.spdx2_sbom import component_identities_from_spdx2_document
 from vexcalibur.url_policy import BaseUrlValidationError, validate_base_url
 

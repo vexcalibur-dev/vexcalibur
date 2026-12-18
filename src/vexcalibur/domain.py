@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
@@ -13,9 +12,6 @@ from packageurl import PackageURL
 DEFAULT_ANALYSIS_DETAIL = (
     "Detected by vulnerability source; manual exploitability analysis required."
 )
-
-
-MissingPurlHandler = Callable[[object, object], None]
 
 
 class ComponentVersionError(ValueError):

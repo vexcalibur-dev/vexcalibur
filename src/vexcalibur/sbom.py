@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import codecs
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -12,9 +13,11 @@ from cyclonedx.model.component import Component
 from defusedxml import ElementTree as DefusedElementTree  # type: ignore[import-untyped]
 from defusedxml.common import DefusedXmlException  # type: ignore[import-untyped]
 
-from vexcalibur.domain import ComponentIdentity, ComponentVersionError, MissingPurlHandler
+from vexcalibur.domain import ComponentIdentity, ComponentVersionError
 from vexcalibur.input_file import BoundedFileReadError, read_bounded_regular_file
 from vexcalibur.json_boundary import JsonFailureKind, StrictJsonError, strict_json_loads
+
+MissingPurlHandler = Callable[[object, object], None]
 
 SUPPORTED_CYCLONEDX_VERSIONS = frozenset(("1.4", "1.5", "1.6"))
 SUPPORTED_CYCLONEDX_JSON_VERSIONS = SUPPORTED_CYCLONEDX_VERSIONS
