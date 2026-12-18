@@ -129,15 +129,23 @@ the source explicitly reports no fix. Missing fix data doesn't mean that.
 OSV fixes come from package-specific SEMVER or ECOSYSTEM ranges, not Git
 commit IDs. Check that a fix applies to your release line before upgrading.
 
+When an affected package lacks a PURL, Vexcalibur can match the ecosystem
+and package name for crates.io, Go, Maven, npm, NuGet, PyPI and RubyGems.
+This fallback doesn't apply to packages with qualifiers or subpaths.
+
 ### Scan limits
 
 The inventory limit is 10 MiB and 10,000 components. A local findings
 file can contain up to 10,000 findings in 5 MiB. OSV scans fetch
 details for up to 1,000 distinct advisory IDs. Those requests share the
 batch query's {ref}`time and response budgets <cli-resource-limits>`.
+Each advisory can contain up to 4,096 records across affected packages,
+ranges, events and severity lists. Each severity list allows 256 entries.
 
 OSV advisory IDs can contain up to 512 characters. The scan format
 allows up to 1,024 characters per advisory ID or detail string.
+Advisory IDs must use printable, NFC-normalized text without leading
+or trailing whitespace.
 Each detail array holds up to 256 strings. Results allow up to 100,000
 matches and 25 MiB of serialized JSON,
 including space for the CLI newline. The table has its own 25 MiB cap.
