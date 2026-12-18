@@ -8,6 +8,7 @@ import configparser
 import email
 import stat
 import tarfile
+import tomllib
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -31,11 +32,6 @@ except ModuleNotFoundError:
         preflight_tar_gzip_stream,
         preflight_zip_archive,
     )
-
-try:
-    import tomllib
-except ModuleNotFoundError:
-    import tomli as tomllib
 
 MAX_ARCHIVE_BYTES = 32 * 1024 * 1024
 MAX_ARCHIVE_MEMBERS = 10_000

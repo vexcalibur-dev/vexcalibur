@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "review_kind": "synthetic_fixture",
-  "analysis_revision": 11,
-  "reviewed_at": "2026-12-11T13:45:02Z",
+  "analysis_revision": 12,
+  "reviewed_at": "2026-12-18T02:15:09Z",
   "reviewed_by": "Automated conformance fixture",
   "inventory": {
     "path": "uv.lock",
-    "sha256": "7b71d95f44181187:fbda6c10270c56aa:f8fc6ca86b86c505:a18b8febe932d325",
+    "sha256": "895f5ff3acfb95f0:72331ff1972d29ae:40d550632c95a430:4d08a88b82c2d635",
     "coverage": "cross-platform-reference-runtime"
   },
   "findings": {
