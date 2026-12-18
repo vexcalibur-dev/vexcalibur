@@ -610,6 +610,48 @@ def test_openvex_advisory_must_match_the_corresponding_cyclonedx_source() -> Non
         release_evidence.compare_vex_formats(cyclonedx, openvex, csaf)
 
 
+@pytest.mark.parametrize(
+    "other_url", ["https://vexcalibur.dev/sources/local", "https://VEXCALIBUR.dev/sources/local/"]
+)
+def test_openvex_cannot_claim_a_shared_cyclonedx_url_even_once(other_url: str) -> None:
+    golden_root = ROOT / "tests" / "golden"
+    cyclonedx = release_evidence.load_json(golden_root / "cyclonedx-vex-all-analysis-states.json")
+    openvex = release_evidence.load_json(golden_root / "openvex-vex-all-analysis-states.json")
+    csaf = release_evidence.load_json(golden_root / "csaf-vex-all-analysis-states.json")
+    for statement in openvex["statements"]:
+        statement["vulnerability"].pop("@id")
+    claimant = openvex["statements"][0]["vulnerability"]
+    url = "https://vexcalibur.dev/sources/local"
+    for vulnerability in cyclonedx["vulnerabilities"]:
+        vulnerability["source"]["url"] = (
+            url if vulnerability["id"] == claimant["name"] else other_url
+        )
+    release_evidence.compare_vex_formats(cyclonedx, openvex, csaf)
+    claimant["@id"] = url
+    with pytest.raises(release_evidence.EvidenceError, match="vulnerability identity"):
+        release_evidence.compare_vex_formats(cyclonedx, openvex, csaf)
+
+
+def test_openvex_comparison_rejects_malformed_cyclonedx_source_url() -> None:
+    sources = {("CVE-1", "pkg:pypi/demo@1", "in_triage"): "https://[invalid"}
+    with pytest.raises(release_evidence.EvidenceError, match="CycloneDX source URL"):
+        release_evidence._openvex_assertions({"statements": []}, sources=sources)
+
+
+def test_openvex_advisory_can_cover_two_products_for_one_vulnerability() -> None:
+    url = "https://example.test/advisories/1"
+    products = ["pkg:pypi/first@1", "pkg:pypi/second@2"]
+    sources = {("CVE-1", purl, "in_triage"): url for purl in products}
+    statement = {
+        "vulnerability": {"name": "CVE-1", "@id": url},
+        "status": "under_investigation",
+        "status_notes": "Original Vexcalibur analysis state: in_triage",
+        "products": [{"@id": purl, "identifiers": {"purl": purl}} for purl in products],
+    }
+    document = {"statements": [statement]}
+    assert release_evidence._openvex_assertions(document, sources=sources) == set(sources)
+
+
 def test_cyclonedx_assertions_reject_ambiguous_component_identity() -> None:
     document = {
         "components": [

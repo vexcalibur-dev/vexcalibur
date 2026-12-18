@@ -24,7 +24,11 @@ _TIMESTAMP = re.compile(
     r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]+))?"
     r"(Z|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
 )
-_INVALID_IRI = re.compile(r'[\s\x00-\x1f\x7f-\x9f<>"{}|\\^\x60]|%(?![0-9a-fA-F]{2})')
+# The pinned schema checker limits ucschar to the BMP and allows iprivate only in queries.
+_INVALID_IRI = re.compile(
+    r'[\s\x00-\x1f\x7f-\x9f<>"{}|\\^\x60\ufdd0-\ufdef\ufff0-\U0010ffff]|%(?![0-9a-fA-F]{2})'
+)
+_PRIVATE_IRI = re.compile(r"[\ue000-\uf8ff]")
 _DOCUMENT_FIELDS = {
     "@context",
     "@id",
@@ -62,6 +66,7 @@ def validate_iri(value: str, *, field: str) -> None:
             or not (parsed.netloc or parsed.path)
             or (parsed.scheme in {"http", "https"} and not parsed.hostname)
             or _INVALID_IRI.search(value)
+            or _PRIVATE_IRI.search(parsed.netloc + parsed.path + parsed.fragment)
             or value.count("#") > 1
             or any(c in "[]" for c in parsed.path + parsed.query + parsed.fragment)
         ):
@@ -201,11 +206,15 @@ class PreviousOpenVex:
 
     def revise(self, document: dict[str, Any]) -> None:
         """Keep the issue date and advance the version only for a substantive change."""
+        try:
+            current = _assertions(document["statements"])
+        except (ValueError, KeyError, OverflowError):
+            raise OpenVexRenderError("Invalid current OpenVEX statements") from None
         changed = (
             self.author != document["author"]
             or self.role != document.get("role")
             or self.tooling != document["tooling"]
-            or self.assertions != _assertions(document["statements"])
+            or self.assertions != current
         )
         updated = self.last_updated
         if changed:

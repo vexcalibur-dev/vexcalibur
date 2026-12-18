@@ -23,6 +23,7 @@ from vexcalibur.openvex import (
     OpenVexRenderError,
     render_openvex_json,
 )
+from vexcalibur.openvex_revision import PreviousOpenVex
 from vexcalibur.sbom import load_cyclonedx_json
 from vexcalibur.sources.osv import (
     OsvQueryResult,
@@ -581,6 +582,36 @@ def test_openvex_rejects_empty_finding_text(
         )
 
 
+@pytest.mark.parametrize("revision", [False, True])
+@pytest.mark.parametrize("field", ["description", "analysis_detail", "author", "role"])
+def test_openvex_rejects_surrogates_before_serialization(revision: bool, field: str) -> None:
+    finding = _finding()
+    previous = None
+    if revision:
+        previous = api.OpenVexJsonRenderer("Team").render(
+            components=_components(), findings=(finding,), timestamp=TIMESTAMP
+        )
+    metadata = {"author": "Team"}
+    if field in {"author", "role"}:
+        metadata[field] = "\ud800"
+    else:
+        finding = replace(finding, **{field: "\ud800"})
+    with pytest.raises(api.OpenVexRenderError, match="UTF-8"):
+        api.OpenVexJsonRenderer(**metadata, previous=previous).render(
+            components=_components(), findings=(finding,), timestamp=TIMESTAMP
+        )
+
+
+def test_revision_translates_invalid_current_statements_even_if_author_changed() -> None:
+    original = (GOLDEN_ROOT / "openvex-vex-all-analysis-states.json").read_text(encoding="utf-8")
+    previous = PreviousOpenVex.parse(original)
+    current = json.loads(original)
+    current["author"] = "New author"
+    current["statements"][0]["vulnerability"]["description"] = "\ud800"
+    with pytest.raises(OpenVexRenderError, match="current OpenVEX statements"):
+        previous.revise(current)
+
+
 def test_revision_compares_effective_assertions_not_input_or_json_order() -> None:
     components = _components()
     one = replace(_finding(), description="Library parser error.")
@@ -635,6 +666,24 @@ def test_osv_provenance_is_not_an_advisory_even_for_one_finding(source_url: str)
         analysis_detail="Checking.",
     )
     rendered = api.OpenVexJsonRenderer("Test").render(components=(component,), findings=findings)
+    statement = _validate(rendered)["statements"][0]
+    assert statement["vulnerability"] == {"name": "CVE-1"}
+    assert source_url in statement["status_notes"]
+
+
+@pytest.mark.parametrize(
+    "source_url",
+    ["https://VEXCALIBUR.dev/sources/local", "HTTPS://Vexcalibur.dev/sources/local/"],
+)
+def test_local_provider_url_stays_in_notes(tmp_path: Path, source_url: str) -> None:
+    path = tmp_path / "findings.json"
+    finding = {"id": "CVE-1", "component_ref": "component:django", "source_url": source_url}
+    path.write_text(json.dumps({"findings": [finding]}), encoding="utf-8")
+    rendered = generate_vex_from_local_findings(
+        input_file=FIXTURE_ROOT / "sbom" / "cyclonedx-json-simple.json",
+        findings_file=path,
+        renderer=api.OpenVexJsonRenderer("Team"),
+    )
     statement = _validate(rendered)["statements"][0]
     assert statement["vulnerability"] == {"name": "CVE-1"}
     assert source_url in statement["status_notes"]
@@ -705,6 +754,42 @@ def test_invalid_previous_metadata(field: str, value: object) -> None:
     data[field] = value
     with pytest.raises(api.OpenVexRenderError, match="previous OpenVEX"):
         api.OpenVexJsonRenderer("Test", previous=json.dumps(data))
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        "https://example.test/\ue000",
+        "https://\uf8ff.example.test/",
+        "https://example.test/#\ue000",
+        "urn:example:\ufdd0",
+        "https://example.test/?q=\ufff0",
+        "https://example.test/\U00010000",
+    ],
+)
+def test_schema_invalid_iris_are_rejected_for_new_and_previous_ids(identifier: str) -> None:
+    assert not FormatChecker().conforms(identifier, "iri")
+    with pytest.raises(api.OpenVexRenderError, match="absolute IRI"):
+        api.OpenVexJsonRenderer("Team", document_id=identifier)
+    with pytest.raises(api.OpenVexRenderError, match="absolute IRI"):
+        api.OpenVexJsonRenderer("Team").render(
+            components=_components(), findings=(_finding(source_url=identifier),)
+        )
+    for field in ("document", "vulnerability"):
+        data = json.loads((GOLDEN_ROOT / "openvex-vex-all-analysis-states.json").read_bytes())
+        target = data if field == "document" else data["statements"][0]["vulnerability"]
+        target["@id"] = identifier
+        with pytest.raises(api.OpenVexRenderError, match="previous OpenVEX"):
+            api.OpenVexJsonRenderer("Team", previous=json.dumps(data))
+
+
+def test_schema_valid_non_ascii_iri_allows_private_use_in_query() -> None:
+    identifier = "https://example.test/caf\u00e9?key=\ue000"
+    rendered = api.OpenVexJsonRenderer("Team", document_id=identifier).render(
+        components=_components(), findings=(_finding(source_url=identifier),)
+    )
+    assert _validate(rendered)["@id"] == identifier
+    api.OpenVexJsonRenderer("Team", previous=rendered)
 
 
 @pytest.mark.parametrize(

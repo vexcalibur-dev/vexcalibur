@@ -445,6 +445,12 @@ brackets are optional; every other argument shown is required.
 | `finalize-publication --output-dir PATH --inventory-dir PATH --wheel PATH --sdist PATH --direct-output-dir PATH --action-output-dir PATH --release-tag TAG --action-commit COMMIT --expected-wheel-sha256 DIGEST --expected-sdist-sha256 DIGEST` | Assemble and verify the flat schema-2 asset set |
 | `verify-publication --bundle-dir PATH --release-tag TAG --release-sha COMMIT [--action-commit COMMIT]` | Verify a complete schema-2 publication bundle |
 
+When an OpenVEX vulnerability has an `@id`, `compare-formats` requires it to
+match the corresponding CycloneDX source URL exactly. The checker looks at
+all CycloneDX assertions, ignoring host case and trailing slashes on the path.
+Several products can share one advisory. If two vulnerability IDs use the
+same URL, neither can use it as an OpenVEX `@id`.
+
 `prepare-publication-inventory` and `finalize-publication` require a new output
 directory and remove a partially created one after failure. The higher-level
 `scripts/generate-release-evidence.sh` also refuses to replace its requested

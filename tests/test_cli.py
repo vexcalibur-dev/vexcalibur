@@ -1,4 +1,5 @@
 import json
+import os
 import shlex
 from pathlib import Path
 
@@ -1621,7 +1622,17 @@ def _revision_args(findings: Path) -> list[str]:
     ]
 
 
-def test_openvex_local_revision_workflow(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "with_report",
+    [
+        False,
+        pytest.param(
+            True,
+            marks=pytest.mark.skipif(os.name == "nt", reason="Report publication requires POSIX"),
+        ),
+    ],
+)
+def test_openvex_local_revision_workflow(tmp_path: Path, with_report: bool) -> None:
     path = tmp_path / "findings.json"
     finding = {"id": "CVE-1", "component_ref": "component:django"}
     path.write_text(json.dumps({"findings": [finding]}), encoding="utf-8")
@@ -1642,6 +1653,7 @@ def test_openvex_local_revision_workflow(tmp_path: Path) -> None:
 
     finding.update(source_url="https://example.test/1", description="Parser error.")
     path.write_text(json.dumps({"findings": [finding]}), encoding="utf-8")
+    report = tmp_path / "report.json"
     updated = runner.invoke(
         cli.app,
         [
@@ -1652,11 +1664,12 @@ def test_openvex_local_revision_workflow(tmp_path: Path) -> None:
             "2026-01-02T00:00:00Z",
             "--output",
             str(second),
-            "--execution-report",
-            str(tmp_path / "report.json"),
+            *(["--execution-report", str(report)] if with_report else []),
         ],
     )
     assert updated.exit_code == 0, updated.output
+    if with_report:
+        assert json.loads(report.read_bytes())["output_format"] == "openvex"
     revision = json.loads(second.read_bytes())
     assert revision["@id"] == document_id
     assert revision["version"] == 2
@@ -1676,6 +1689,30 @@ def test_openvex_local_revision_workflow(tmp_path: Path) -> None:
     assert mismatch.exit_code == 1
     assert "does not match" in mismatch.stderr
     assert json.loads(first.read_bytes()) == original
+
+
+def test_revision_protects_the_file_read_after_previous_is_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    previous = tmp_path / "previous.json"
+    output = tmp_path / "output.json"
+    original = (GOLDEN_ROOT / "openvex-vex-all-analysis-states.json").read_bytes()
+    previous.write_bytes(original)
+    execute = cli.GenerateCommandRequest.execute
+
+    def swap_paths(request: cli.GenerateCommandRequest) -> GenerationResult:
+        result = execute(request)
+        previous.rename(output)
+        previous.write_bytes(b"replacement")
+        return result
+
+    monkeypatch.setattr(cli.GenerateCommandRequest, "execute", swap_paths)
+    args = _revision_args(FINDINGS_ROOT / "all-analysis-states.json")
+    result = runner.invoke(cli.app, [*args, "--previous", str(previous), "--output", str(output)])
+    assert result.exit_code == 1
+    assert "must not replace" in result.stderr
+    assert output.read_bytes() == original
+    assert previous.read_bytes() == b"replacement"
 
 
 @pytest.mark.parametrize("target", ["--output", "--execution-report"])

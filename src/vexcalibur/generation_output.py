@@ -75,7 +75,7 @@ def write_generation_document(
     *,
     output_path: Path | None,
     write_text_stdout: Callable[[str], None],
-    protected_input: Path | None = None,
+    protected_input: tuple[Path, os.stat_result] | None = None,
 ) -> None:
     """Write one generated document without execution-report staging."""
     if output_path is None:
@@ -88,9 +88,13 @@ def write_generation_document(
         if protected_input is None:
             output_path.write_text(result.rendered_document, encoding="utf-8")
             return
-        # A link can change during generation. Check the opened file before truncating it.
+        # Protect both the file read and the current target if the input path changed.
+        path, original = protected_input
         with output_path.open("a", encoding="utf-8") as stream:
-            if os.path.samestat(os.fstat(stream.fileno()), protected_input.stat()):
+            destination = os.fstat(stream.fileno())
+            if os.path.samestat(destination, original) or os.path.samestat(
+                destination, path.stat()
+            ):
                 raise OSError("--output must not replace an input file")
             stream.truncate(0)
             stream.write(result.rendered_document)

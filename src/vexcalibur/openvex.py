@@ -34,6 +34,7 @@ from vexcalibur.openvex_revision import (
 )
 from vexcalibur.render import VexRenderError
 from vexcalibur.render_budget import enforce_builtin_render_input_budget
+from vexcalibur.url_policy import source_url_identity
 
 OPENVEX_TOOLING = "Vexcalibur"
 
@@ -238,7 +239,7 @@ def _advisory_urls(assertions: tuple[VexAssertion, ...]) -> set[str]:
         url = vulnerability.source_url
         validate_iri(url, field="source_url")
         parts = urlsplit(url)
-        key = parts._replace(netloc=parts.netloc.lower(), path=parts.path.rstrip("/")).geturl()
+        key = source_url_identity(parts)
         keys[url] = key
         if (
             vulnerability.source_url_is_shared
@@ -354,20 +355,37 @@ def _openvex_assertion_key(assertion: VexAssertion) -> _OpenVexAssertionKey:
     )
 
 
+def _validate_utf8(value: str, field_name: str) -> None:
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise OpenVexRenderError(f"OpenVEX {field_name} must be valid UTF-8 text") from None
+
+
+def _validate_finding_text(value: str, field_name: str) -> None:
+    if not value.strip():
+        raise OpenVexRenderError(f"OpenVEX finding {field_name} must not be empty")
+    _validate_utf8(value, field_name)
+
+
 def _validate_assertions(assertions: tuple[VexAssertion, ...]) -> None:
     for assertion in assertions:
         vulnerability = assertion.vulnerability
-        if vulnerability.description is not None and not vulnerability.description.strip():
-            raise OpenVexRenderError("OpenVEX finding description must not be empty")
         for field_name, value in (
             ("id", vulnerability.id),
             ("source_name", vulnerability.source_name),
             ("source_url", vulnerability.source_url),
             ("analysis_detail", assertion.analysis_detail),
         ):
-            if not value.strip():
-                msg = f"OpenVEX finding {field_name} must not be empty"
-                raise OpenVexRenderError(msg)
+            _validate_finding_text(value, field_name)
+        for field_name, optional_text in (
+            ("description", vulnerability.description),
+            ("action_statement", assertion.action_statement),
+            ("impact_statement", assertion.impact_statement),
+            ("fixed_version", assertion.fixed_version),
+        ):
+            if optional_text is not None:
+                _validate_finding_text(optional_text, field_name)
 
         emitted_purl = versioned_product_purl(assertion.product)
         product_version = PackageURL.from_string(emitted_purl).version
@@ -378,14 +396,8 @@ def _validate_assertions(assertions: tuple[VexAssertion, ...]) -> None:
             )
             raise OpenVexRenderError(msg)
         state = analysis_state(assertion)
-        if assertion.action_statement is not None and not assertion.action_statement.strip():
-            msg = "OpenVEX action_statement must not be empty"
-            raise OpenVexRenderError(msg)
         if assertion.action_statement is not None and state is not VexAnalysisState.EXPLOITABLE:
             msg = "OpenVEX action_statement is only valid for an exploitable finding"
-            raise OpenVexRenderError(msg)
-        if assertion.impact_statement is not None and not assertion.impact_statement.strip():
-            msg = "OpenVEX impact_statement must not be empty"
             raise OpenVexRenderError(msg)
         if state in {
             VexAnalysisState.FALSE_POSITIVE,
@@ -401,9 +413,6 @@ def _validate_assertions(assertions: tuple[VexAssertion, ...]) -> None:
             )
             raise OpenVexRenderError(msg)
 
-        if assertion.fixed_version is not None and not assertion.fixed_version.strip():
-            msg = "OpenVEX fixed_version must not be empty"
-            raise OpenVexRenderError(msg)
         if state is VexAnalysisState.RESOLVED:
             _validate_fixed_version(assertion)
         elif assertion.fixed_version is not None:
@@ -444,12 +453,14 @@ def _validate_no_overlapping_assertions(assertions: tuple[VexAssertion, ...]) ->
 
 
 def _validate_document_metadata(*, author: str, role: str | None) -> tuple[str, str | None]:
+    _validate_utf8(author, "author")
     normalized_author = author.strip()
     if not normalized_author:
         msg = "OpenVEX output requires a nonempty author"
         raise OpenVexRenderError(msg)
     if role is None:
         return normalized_author, None
+    _validate_utf8(role, "role")
     normalized_role = role.strip()
     if not normalized_role:
         msg = "OpenVEX author role must not be empty"

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 from packageurl import PackageURL
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
@@ -22,7 +22,7 @@ from vexcalibur.domain import (
 )
 from vexcalibur.input_file import BoundedFileReadError, read_bounded_regular_file
 from vexcalibur.json_boundary import JsonFailureKind, StrictJsonError, strict_json_loads
-from vexcalibur.url_policy import UrlUserinfoError, reject_url_userinfo
+from vexcalibur.url_policy import UrlUserinfoError, reject_url_userinfo, source_url_identity
 
 MAX_LOCAL_FINDINGS_BYTES = 5 * 1024 * 1024
 MAX_LOCAL_FINDINGS = 10_000
@@ -252,7 +252,7 @@ def _finding_from_model(
         id=model.id,
         source_name=model.source_name,
         source_url=model.source_url,
-        source_url_is_shared=model.source_url.rstrip("/") == LOCAL_SOURCE_URL,
+        source_url_is_shared=source_url_identity(urlsplit(model.source_url)) == LOCAL_SOURCE_URL,
         description=model.description,
         component_ref=component.ref,
         purl=component.purl.to_string(),

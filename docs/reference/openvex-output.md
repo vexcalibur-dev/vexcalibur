@@ -22,8 +22,13 @@ JSON keys are sorted. Indentation is two spaces, and the file ends with a newlin
 
 Without either identity option, Vexcalibur computes a UUIDv5 over the canonical
 document before adding `@id`. Even a new timestamp changes that ID.
-`--document-id` sets an absolute IRI without user information. It doesn't
-fetch the document or recover its version.
+`--document-id` sets the ID. It doesn't fetch the document or recover its version.
+
+Document IDs and vulnerability URLs must be absolute IRIs without user
+information. This applies to previous documents too. The pinned schema
+checker accepts Unicode characters only in the Basic Multilingual Plane
+(U+0000 through U+FFFF). Private-use characters (U+E000 through U+F8FF)
+are valid only in the query, not in a host, path, or fragment.
 
 (document-revisions)=
 ## Document revisions
@@ -106,12 +111,15 @@ Vexcalibur keeps `source_url` in `status_notes` and also copies it to
 - The source marks the URL as shared. This includes the default local
   source URL and OSV provider URLs, including provenance aliases.
 - The URL points to a site root with no query or fragment.
-- More than one vulnerability ID uses the URL in this document. The check
-  ignores host case and trailing slashes on the path.
+- More than one vulnerability ID uses the URL in this document.
 
-The renderer requires an absolute IRI without user information. It doesn't
-visit the URL to verify what it identifies. A feed path used for just one
-finding can look like an advisory, so supply a URL specific to the flaw.
+Vexcalibur ignores host case and trailing slashes on the path when it
+checks for shared URLs, including the default local source URL. It keeps
+the original spelling in `status_notes`.
+
+The renderer doesn't visit the URL to verify what it identifies. A feed
+path used for just one finding can look like an advisory, so supply a URL
+specific to the flaw.
 Two products can share that URL for the same vulnerability.
 
 ## Product identity
@@ -137,6 +145,7 @@ The local `modified` field describes the source record's update time. It appears
 Rendering stops with `VexRenderError` when:
 
 - the author or optional role is empty.
+- the author, role, or finding text contains an unpaired Unicode surrogate.
 - the finding list is empty.
 - a finding references an unknown component.
 - a finding package URL differs from its component.

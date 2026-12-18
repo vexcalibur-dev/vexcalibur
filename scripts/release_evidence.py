@@ -17,7 +17,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from packageurl import PackageURL
 
@@ -594,11 +594,22 @@ def _cyclonedx_assertions(
     return _unique_assertions(records, format_name="CycloneDX")
 
 
+def _source_url_identity(url: str) -> str:
+    # The evidence checker must run without importing the candidate package.
+    try:
+        parts = urlsplit(url)
+    except ValueError as exc:
+        raise EvidenceError("Invalid CycloneDX source URL") from exc
+    return parts._replace(netloc=parts.netloc.lower(), path=parts.path.rstrip("/")).geturl()
+
+
 def _openvex_assertions(
     document: dict[str, Any], *, sources: dict[tuple[str, str, str], str] | None = None
 ) -> set[tuple[str, str, str]]:
     records: list[tuple[str, str, str]] = []
-    names_by_url: dict[str, str] = {}
+    names_by_url: dict[str, set[str]] = {}
+    for (name, _, _), source_url in (sources or {}).items():
+        names_by_url.setdefault(_source_url_identity(source_url), set()).add(name)
     for statement in _dict_items(document.get("statements", []), field="OpenVEX statements"):
         vulnerability = _require_dict(
             statement.get("vulnerability"), field="OpenVEX statement vulnerability"
@@ -635,7 +646,7 @@ def _openvex_assertions(
                 if (
                     sources is None
                     or sources.get(record) != url
-                    or names_by_url.setdefault(url, vulnerability_id) != vulnerability_id
+                    or len(names_by_url[_source_url_identity(url)]) != 1
                 ):
                     raise EvidenceError("OpenVEX vulnerability identity conflicts with its source")
             records.append(record)
