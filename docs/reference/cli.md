@@ -13,6 +13,22 @@ guarantees for 1.x. Human-readable messages are not parsing contracts.
 
 Run `vexcalibur --help` or `vexcalibur COMMAND --help` for help generated from the installed version. Expected input and source errors are printed without a Python traceback. Automation should treat every nonzero status as failure.
 
+## `vexcalibur reconcile`
+
+```text
+vexcalibur reconcile SCAN_FILE --triage FILE [--as-of YYYY-MM-DD] [--format summary|json]
+```
+
+Compare a saved JSON scan with [triage decisions](triage.md) offline.
+The review date defaults to today in UTC. Use `--as-of` for reproducible
+comparisons. The default summary shows counts. JSON also includes the
+decisions, evidence, and outcomes for each pair.
+
+Exit status 0 means reconciliation completed with full scan coverage.
+It does not mean the release is safe. Incomplete coverage produces a
+report and exits 1. Invalid input files or dates exit 1 without a report.
+Command usage errors exit 2. See the [CI example](../how-to/reconcile-releases.md).
+
 ## `vexcalibur query-osv`
 
 Queries an OSV-compatible service for one or more package URLs.
@@ -246,10 +262,12 @@ least one statement or vulnerability assertion.
 | --- | --- | --- |
 | `--output PATH`, `-o PATH` | Standard output | Write VEX JSON to a file. |
 | `--execution-report PATH` | — | On Linux and macOS, atomically write a bounded, versioned generation summary. |
-| `--timestamp TEXT` | Current UTC time | ISO-8601 document timestamp. |
+| `--timestamp TEXT` | Current UTC time | ISO-8601 document timestamp. With `--previous`, supplies the revision time. |
 | `--format cyclonedx\|openvex\|csaf\|spdx3` | `cyclonedx` | Select the output format. |
 | `--author TEXT` | — | OpenVEX document author; required for OpenVEX. |
 | `--author-role TEXT` | — | Optional OpenVEX document author role. |
+| `--document-id TEXT` | Content-derived or inherited | OpenVEX document IRI. Setting it alone starts version 1. |
+| `--previous PATH` | — | Revise an OpenVEX document from a regular file (UTF-8 JSON, at most 25 MiB). |
 | `--creator TEXT` | — | SPDX document creator name; required for SPDX 3. |
 | `--csaf-version TEXT` | `2.0` | CSAF version; only `2.0` is accepted. |
 | `--csaf-document-id TEXT` | — | CSAF tracking ID; required for CSAF. |
@@ -278,7 +296,8 @@ Public repositories may work anonymously. Token-backed requests need repository 
 
 `--github-repo` cannot be combined with `--offline` because fetching the SBOM uses the network. Public OSV consent remains separate.
 
-`--author` and `--author-role` are valid only with `--format openvex`.
+`--author`, `--author-role`, `--document-id`, and `--previous` are valid only
+with `--format openvex`. See [Revise a document](revise-a-document).
 `--creator` is valid only with `--format spdx3`, which requires it.
 
 The `--csaf-*` options are valid only with `--format csaf`. CSAF requires the
@@ -305,7 +324,9 @@ renderer, remains subject to the exact post-render UTF-8 limit.
 
 `--output` overwrites an existing file without prompting. Its parent directory
 must already exist. When `--execution-report` is absent, the write is not
-atomic.
+atomic. With `--previous`, neither `--output` nor `--execution-report` may
+point to the previous document, even through a link. Don't redirect standard
+output to that file either: the shell can truncate it before Vexcalibur runs.
 
 When report mode also uses `--output`, Vexcalibur binds both paths to verified
 parent directories on Linux and macOS, then replaces them from private

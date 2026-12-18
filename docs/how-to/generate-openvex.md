@@ -86,6 +86,40 @@ To run that schema validation yourself, install from source and use the
 committed schema at `tests/fixtures/schemas/openvex-0.2.0.schema.json` with the
 checkout's `jsonschema` dependency.
 
+(revise-a-document)=
+## Revise a document
+
+Check that `vexcalibur generate --help` lists `--previous` and `--document-id`.
+To publish at a fixed IRI, add `--document-id https://security.example.org/vex/widget`
+to the generation command when you first issue the document. You can also revise the
+file above with its generated ID.
+
+Keep the last published file. Update `findings.json` with the complete set of
+findings you want to publish, then write the candidate to a separate file:
+
+```bash
+vexcalibur generate \
+  sbom.json \
+  --offline \
+  --findings-file findings.json \
+  --format openvex \
+  --author "Example Security Team" \
+  --author-role "VEX document producer" \
+  --previous /tmp/vexcalibur-openvex.json \
+  --timestamp 2026-06-24T00:00:00Z \
+  --output /tmp/vexcalibur-openvex-next.json
+```
+
+Compare the two files before publishing. Both should have the same `@id`
+and original `timestamp`. If you changed a statement, expect `version` 2
+and a `last_updated` time of `2026-06-24T00:00:00Z`. If you left the findings
+unchanged, expect version 1. Keep the author and role the same for this
+check because [metadata changes](document-revisions)
+can also advance the version.
+
+For the next revision, pass the file you actually published to `--previous`.
+Repeating `--document-id` alone starts again at version 1.
+
 ## Supply affected actions
 
 Set `action_statement` when a local finding uses `analysis_state: exploitable`:
@@ -93,6 +127,8 @@ Set `action_statement` when a local finding uses `analysis_state: exploitable`:
 ```json
 {
   "id": "CVE-2026-0002",
+  "source_url": "https://security.example.org/advisories/CVE-2026-0002",
+  "description": "The parser accepts unsafe property names.",
   "component_ref": "pkg:npm/minimist@0.0.8",
   "analysis_state": "exploitable",
   "analysis_detail": "The affected feature is reachable.",
@@ -176,6 +212,6 @@ an `impact_statement` or a valid `justification`.
 
 `must include a version` means the matched component has no version in its package URL or inventory field. Add a precise component version before making an OpenVEX assertion.
 
-`overlapping assertions` means the input makes different claims about one vulnerability and product. Keep one assertion for that pair. Differences in source, state, detail, evidence, or modification time make assertions distinct.
+`overlapping assertions` means the input makes different claims about one vulnerability and product. Keep one assertion for that pair. Differences in source, description, state, detail, evidence, or modification time make assertions distinct.
 
 Read the [OpenVEX output reference](../reference/openvex-output.md) before publishing or converting the result.

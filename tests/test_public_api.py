@@ -39,12 +39,18 @@ EXPECTED_PUBLIC_EXPORTS = (
     "GithubSbomError",
     "InventorySourceCategory",
     "LocalFindingsError",
+    "MatchOutcome",
     "OpenVexJsonRenderer",
     "OpenVexRenderError",
     "OsvClientError",
     "OsvConfigurationError",
     "OsvResponseError",
+    "ReconciledMatch",
+    "ReconciliationError",
+    "ReconciliationResult",
+    "ReviewedDecision",
     "SbomError",
+    "ScanCoverage",
     "ScanMatch",
     "ScanOutputError",
     "ScanResult",
@@ -78,6 +84,7 @@ EXPECTED_PUBLIC_EXPORTS = (
     "load_spdx3_sbom",
     "parse_generation_execution_report",
     "parse_scan_result",
+    "reconcile_matches",
     "scan_github_sbom",
     "scan_sbom",
 )
@@ -148,6 +155,18 @@ def test_public_cyclonedx_loader_rejects_surrogate_xml_reference(tmp_path: Path)
 
 
 def test_public_api_pins_enum_names_and_values() -> None:
+    assert {name: member.value for name, member in api.MatchOutcome.__members__.items()} == {
+        "NEW": "new",
+        "REVIEWED": "reviewed",
+        "EXPIRED": "expired",
+        "AMBIGUOUS": "ambiguous",
+        "IN_TRIAGE": "in_triage",
+    }
+    assert {name: member.value for name, member in api.ScanCoverage.__members__.items()} == {
+        "COMPLETE": "complete",
+        "INCOMPLETE": "incomplete",
+        "UNKNOWN": "unknown",
+    }
     assert {member.name: member.value for member in api.VexAnalysisState} == {
         "RESOLVED": "resolved",
         "EXPLOITABLE": "exploitable",

@@ -93,6 +93,30 @@ output extension contract.
 
 .. autofunction:: generate_vex_from_local_findings
 
+Reconcile reviewed matches
+--------------------------
+
+Use :doc:`the two-release example <../how-to/reconcile-releases>` to compare
+advisory IDs and installed package URLs with a local :doc:`triage` file.
+Pass the actual coverage of the input, not just whether any matches exist.
+
+.. autofunction:: reconcile_matches
+
+.. autoclass:: ReconciliationResult
+   :members:
+
+.. autoclass:: ReconciledMatch
+
+.. autoclass:: ReviewedDecision
+
+.. autoclass:: MatchOutcome
+   :members:
+
+.. autoclass:: ScanCoverage
+   :members:
+
+.. autoexception:: ReconciliationError
+
 Report-aware generation
 -----------------------
 
@@ -349,6 +373,29 @@ with the third-party ``packageurl`` package::
 .. autoclass:: OpenVexJsonRenderer
    :members:
 
+The keyword-only arguments ``document_id`` and ``previous`` default to
+``None``. Set ``document_id`` to an absolute IRI for a new document.
+For a revision, pass the previous JSON **text** (at most 25 MiB in UTF-8),
+not a path or a parsed dictionary:
+
+.. code-block:: python
+
+   from pathlib import Path
+
+   from vexcalibur.api import OpenVexJsonRenderer
+
+   renderer = OpenVexJsonRenderer(
+       author="Example Security Team",
+       role="VEX document producer",
+       previous=Path("published.json").read_text(encoding="utf-8"),
+   )
+
+Construction raises ``OpenVexRenderError`` for an unsupported document or
+a conflicting ``document_id``. Pass ``renderer=renderer`` to generation.
+The requested timestamp dates a change, not the original issue. Construct
+a new renderer for each published revision; rendering doesn't replace
+``previous``. See :doc:`OpenVEX output <openvex-output>`.
+
 .. autoclass:: Csaf20DocumentMetadata
 
 .. autoclass:: Csaf20VexJsonRenderer
@@ -372,6 +419,30 @@ Enumeration values
    * - Enum
      - Member
      - Serialized value
+   * - ``MatchOutcome``
+     - ``NEW``
+     - ``new``
+   * - ``MatchOutcome``
+     - ``REVIEWED``
+     - ``reviewed``
+   * - ``MatchOutcome``
+     - ``EXPIRED``
+     - ``expired``
+   * - ``MatchOutcome``
+     - ``AMBIGUOUS``
+     - ``ambiguous``
+   * - ``MatchOutcome``
+     - ``IN_TRIAGE``
+     - ``in_triage``
+   * - ``ScanCoverage``
+     - ``COMPLETE``
+     - ``complete``
+   * - ``ScanCoverage``
+     - ``INCOMPLETE``
+     - ``incomplete``
+   * - ``ScanCoverage``
+     - ``UNKNOWN``
+     - ``unknown``
    * - ``InventorySourceCategory``
      - ``SBOM_FILE``
      - ``sbom_file``

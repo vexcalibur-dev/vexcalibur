@@ -45,6 +45,7 @@ These guides use fixtures, scripts, or schemas from a source checkout:
 
 - [Scan an SBOM for advisory matches](how-to/scan-sbom.md)
 - [Generate VEX from Python](how-to/use-python-api.md)
+- [Review matches after a dependency update](how-to/reconcile-releases.md)
 - [Generate an execution report from Python](how-to/generate-execution-report-from-python.md)
 - [Consume a generation execution report](how-to/consume-execution-report.md)
 
@@ -61,6 +62,7 @@ output formats, and the two extension points.
 - [CSAF output](reference/csaf-output.md)
 - [SPDX 3 output](reference/spdx3-output.md)
 - [Generation execution report](reference/execution-report.md)
+- [Triage decisions](reference/triage.md)
 - [Local findings format](reference/local-findings.md)
 - [Vulnerability-source provider contract](reference/provider-contract.md)
 - [VEX renderer contract](reference/renderer-contract.md)
@@ -128,6 +130,7 @@ how-to/use-private-osv-mirror
 how-to/consume-execution-report
 how-to/scan-sbom
 how-to/use-python-api
+how-to/reconcile-releases
 how-to/generate-execution-report-from-python
 ```
 
@@ -144,6 +147,7 @@ reference/openvex-output
 reference/csaf-output
 reference/spdx3-output
 reference/execution-report
+reference/triage
 reference/local-findings
 reference/provider-contract
 reference/renderer-contract

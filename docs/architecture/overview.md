@@ -96,7 +96,7 @@ Core modules live under `src/vexcalibur/`:
 | `sources/local.py` | Local findings validation and matching |
 | `render.py` | Format-neutral renderer protocol and output selector |
 | `vex.py` | CycloneDX 1.6 rendering |
-| `openvex.py` | Native OpenVEX 0.2.0 rendering |
+| `openvex.py`, `openvex_revision.py` | Native OpenVEX 0.2.0 rendering, previous document validation, and revision comparison |
 | `csaf.py` | Native CSAF 2.0 VEX rendering and document metadata |
 | `compat/vexy.py` | Limited legacy command adapter |
 
@@ -258,6 +258,11 @@ in CycloneDX 1.6, so the renderer logs a warning and appends the reason to
 OpenVEX and SPDX 3 reject nonidentical assertions for
 one vulnerability and product. CSAF can group same-status provenance and
 evidence, but rejects contradictory effective statuses for that pair.
+
+The OpenVEX renderer compares the current statements with a previous
+document supplied by the caller. The previous document belongs to the
+renderer, not the finding source. It supplies [revision history](document-revisions),
+not findings missing from the current assessment.
 
 Source `modified` timestamps describe upstream records. The OpenVEX renderer
 does not claim they are statement revision times. CSAF likewise keeps them in
