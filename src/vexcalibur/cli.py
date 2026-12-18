@@ -41,6 +41,7 @@ from vexcalibur.github_sbom import (
 from vexcalibur.input_file import BoundedFileReadError, read_bounded_regular_file_with_stat
 from vexcalibur.limits import MAX_GENERATED_DOCUMENT_BYTES
 from vexcalibur.openvex import OpenVexJsonRenderer
+from vexcalibur.reconcile_command import reconcile
 from vexcalibur.render import VexOutputFormat, VexRenderer
 from vexcalibur.sbom import SbomError
 from vexcalibur.scan import NoUsablePackagesError, scan_github_sbom, scan_sbom
@@ -143,6 +144,7 @@ app = typer.Typer(
     help="Generate VEX documents from SBOMs and vulnerability findings.",
     no_args_is_help=True,
 )
+app.command("reconcile")(reconcile)
 console = Console()
 
 

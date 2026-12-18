@@ -83,6 +83,15 @@ from vexcalibur.github_sbom import (
     GithubSbomError,
 )
 from vexcalibur.openvex import OpenVexJsonRenderer, OpenVexRenderError
+from vexcalibur.reconciliation import (
+    MatchOutcome,
+    ReconciledMatch,
+    ReconciliationError,
+    ReconciliationResult,
+    ReviewedDecision,
+    ScanCoverage,
+    reconcile_matches,
+)
 from vexcalibur.render import VexRenderer, VexRenderError
 from vexcalibur.sbom import SbomError, load_cyclonedx_sbom
 from vexcalibur.sbom_selection import load_sbom
@@ -521,12 +530,18 @@ __all__ = [
     "GithubSbomError",
     "InventorySourceCategory",
     "LocalFindingsError",
+    "MatchOutcome",
     "OpenVexJsonRenderer",
     "OpenVexRenderError",
     "OsvClientError",
     "OsvConfigurationError",
     "OsvResponseError",
+    "ReconciledMatch",
+    "ReconciliationError",
+    "ReconciliationResult",
+    "ReviewedDecision",
     "SbomError",
+    "ScanCoverage",
     "ScanMatch",
     "ScanOutputError",
     "ScanResult",
@@ -560,6 +575,7 @@ __all__ = [
     "load_spdx3_sbom",
     "parse_generation_execution_report",
     "parse_scan_result",
+    "reconcile_matches",
     "scan_github_sbom",
     "scan_sbom",
 ]
