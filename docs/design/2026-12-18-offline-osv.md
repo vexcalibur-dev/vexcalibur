@@ -23,6 +23,12 @@ if someone has already identified the matches. A runner with only an SBOM
 and an OSV export can't do that yet. A missing database for one ecosystem
 mustn't turn into a report that says none of its packages matched.
 
+## Goals and non-goals
+
+Determine whether a matcher can explain which packages it checked and
+which advisory records it couldn't evaluate. This proposal doesn't
+choose a shipping interface, registry transport or exploitability policy.
+
 ## Constraints
 
 The [internal requirements](../architecture/quality-attributes.md) separate
@@ -42,7 +48,7 @@ doesn't establish whether the application is exploitable.
 | --- | --- | --- |
 | Keep local findings only | No | No new dependency, but another system must supply the matches. |
 | Call OSV-Scanner in offline mode | Yes, for supported inputs | Reuses an existing matcher but adds an executable. Verify coverage and component identity before relying on its output. |
-| Match in Python using ecosystem libraries | Only for ecosystems we implement and test | Keeps installation simple for users but makes Vexcalibur responsible for interpreting ranges and package identities. |
+| Match in Python using ecosystem libraries | Only for ecosystems we implement and test | Avoids a separate executable but may add Python dependencies for each ecosystem. Vexcalibur must interpret ranges and identities. |
 
 [OSV-Scanner's offline mode](https://google.github.io/osv-scanner/usage/offline-mode/)
 reads per-ecosystem archives and doesn't support commit-level scanning.
@@ -64,8 +70,10 @@ doesn't establish how to account for every package in a mixed inventory.
    malformed records, duplicate paths and unexpected ecosystem assignments.
    Publish the completed snapshot by changing one local pointer atomically.
 4. A scan pins one snapshot for the whole run. Report its digest and age.
-   Compare the source timestamp, not the file copy time, with an explicit
-   maximum age. Reject stale, future-dated or unverifiable snapshots.
+   Verify each archive's source timestamp independently. Use the oldest
+   timestamp for the snapshot age, never the file copy time. Reject the
+   snapshot if any timestamp is missing, untrusted, future-dated or older
+   than the operator's maximum age.
 5. If a refresh fails, keep the previous snapshot active. Recheck its age
    before use. An operator can select a previously verified snapshot to
    recover from a bad update without changing its original timestamp.
@@ -78,21 +86,32 @@ the provider can't account for every requested package.
 ## Recommendation and validation
 
 Try the external matcher first with synthetic fixtures and networking
-disabled. Run the same fixtures through the CLI and supported Python API.
-Record the matcher version, snapshot digest and expected package pairs so
-another maintainer can repeat the comparison.
+disabled. Record the matcher version, snapshot digest and expected package
+pairs. Publish a matrix of tested ecosystems and range types before choosing
+a matcher. Once a provider exists, repeat the tests through the CLI and
+supported Python API and compare results, coverage and failures.
 
 | Test | Evidence needed before adoption |
 | --- | --- |
 | Multiple installed versions and repeated package URLs | Preserve each component reference and advisory relationship. |
+| Equivalent names and distinct namespaces, qualifiers or subpaths | Accept ecosystem-specific normalization without merging distinct packages. |
 | Explicit versions, introduced, fixed and last-affected boundaries | Compare against reviewed expectations for each ecosystem, including prereleases. |
 | Withdrawn records and aliases | Exclude withdrawn records and retain aliases without inventing extra findings. |
 | Unknown package type, absent ecosystem and Git ranges | Distinguish each coverage gap from a supported package with no matches. |
-| Expired snapshot, wrong digest and interrupted replacement | Reject unusable input and leave the last verified snapshot intact. |
+| One stale archive among current ones, wrong digest and interrupted replacement | Reject unusable input and leave the last verified snapshot intact. |
 | Network disabled, matcher missing or timed out | Complete valid local lookups without network access and surface operational failures without fallback. |
 
 ## Open questions
 
+- How should consumers read partial results? [Scan schema 1](../reference/cli.md)
+  only records missing package URLs and versions as skips and requires at
+  least one scanned package. Test a wholly unsupported inventory and a
+  package with both a match and an unevaluable range. Neither may report
+  complete coverage. Compare a new schema with failing the entire scan
+  before extending the public contract.
+- Can the operator verify the timestamp of each export? Check the source
+  metadata and how the trusted manifest binds those dates to the digests.
+  If freshness can't be established, don't activate the snapshot.
 - Can the matcher preserve component identity and expose every coverage
   gap? If the fixture comparison fails, test an in-process library for
   the affected ecosystem before writing version comparison code.
