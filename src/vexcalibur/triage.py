@@ -94,6 +94,8 @@ class ReviewedDecision(BaseModel):
     @field_validator("expires", mode="before")
     @classmethod
     def _expiry(cls, value: object) -> date:
+        if type(value) is date:
+            return value
         day = date.fromisoformat(_text(value))
         if day.isoformat() != value:
             raise ValueError("expected YYYY-MM-DD")

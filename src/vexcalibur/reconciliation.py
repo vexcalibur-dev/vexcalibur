@@ -76,6 +76,7 @@ class ReconciliationResult:
 
     @property
     def review_count(self) -> int:
+        """Count observed advisory and package pairs that still need a decision."""
         return sum(match.outcome is not MatchOutcome.REVIEWED for match in self.matches)
 
     @property
@@ -85,6 +86,7 @@ class ReconciliationResult:
 
     @property
     def reviewed_by_state(self) -> dict[str, int]:
+        """Count reviewed pairs by analysis state, omitting states with no matches."""
         return dict(Counter(m.analysis_state.value for m in self.matches if m.analysis_state))
 
     def to_json(self) -> str:

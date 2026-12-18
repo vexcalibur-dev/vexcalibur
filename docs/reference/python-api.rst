@@ -396,6 +396,30 @@ Enumeration values
    * - Enum
      - Member
      - Serialized value
+   * - ``MatchOutcome``
+     - ``NEW``
+     - ``new``
+   * - ``MatchOutcome``
+     - ``REVIEWED``
+     - ``reviewed``
+   * - ``MatchOutcome``
+     - ``EXPIRED``
+     - ``expired``
+   * - ``MatchOutcome``
+     - ``AMBIGUOUS``
+     - ``ambiguous``
+   * - ``MatchOutcome``
+     - ``IN_TRIAGE``
+     - ``in_triage``
+   * - ``ScanCoverage``
+     - ``COMPLETE``
+     - ``complete``
+   * - ``ScanCoverage``
+     - ``INCOMPLETE``
+     - ``incomplete``
+   * - ``ScanCoverage``
+     - ``UNKNOWN``
+     - ``unknown``
    * - ``InventorySourceCategory``
      - ``SBOM_FILE``
      - ``sbom_file``

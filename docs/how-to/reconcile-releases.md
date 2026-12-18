@@ -28,21 +28,20 @@ Save the JSON output from `vexcalibur scan` as `scan.json`. Use the
 `triage.json`. To start with no decisions, use `{"decisions": []}`.
 
 ```sh
-umask 077
-report=$(mktemp) || exit 1
-trap 'rm -f -- "$report"' EXIT
-vexcalibur reconcile scan.json --triage triage.json --format json >"$report" || exit 1
-policy=$(jq -er '
-  if .coverage != "complete" then 1
-  elif .needs_review then 2
-  elif (.reviewed_by_state.exploitable // 0) > 0 then 3
-  else 0 end' "$report") || exit 1
-exit "$policy"
+vexcalibur reconcile scan.json --triage triage.json
 ```
 
-This example uses `jq` and assigns separate exit codes to operational
+The CLI reports counts. For a job that also enforces policy, run
+`uv run --frozen python docs/examples/review_policy.py` from the checkout
+root with both files there. This example prints both pending and
+exploitable counts and assigns separate exit codes to operational
 failure (1), pending review (2), and known exploitable matches (3).
-If both policy checks would fail, the first one takes precedence.
+If both policy checks fail, pending review takes precedence.
+
+```{literalinclude} ../examples/review_policy.py
+:language: python
+```
+
 Keep the scan and review report private. Inspect `matches` and follow
 the decision IDs back to the evidence in `decisions` before changing
 the triage file.

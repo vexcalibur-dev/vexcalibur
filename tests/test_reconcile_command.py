@@ -49,8 +49,14 @@ def test_complete_and_partial(report: Path) -> None:
     assert "incomplete" in result.stderr
 
 
-def test_expired_match(report: Path) -> None:
+@pytest.mark.parametrize("partial", [True, False])
+def test_expired_or_partial_match(report: Path, partial: bool) -> None:
     scan = json.loads(report.read_text(encoding="utf-8"))
+    if partial:
+        scan["complete"] = False
+        scan["skipped"] = [
+            {"reason": "missing_purl", "component_ref": None, "name": None, "purl": None}
+        ]
     scan["matches"] = [
         {
             "id": "EXAMPLE-2",
@@ -74,14 +80,18 @@ def test_expired_match(report: Path) -> None:
             "--triage",
             str(TRIAGE),
             "--as-of",
-            "2026-02-15",
+            "2026-01-15" if partial else "2026-02-15",
             "--format",
             "json",
         ],
     )
-    assert result.exit_code == 0, result.output
+    assert result.exit_code == int(partial), result.output
     payload = json.loads(result.stdout)
-    assert payload["matches"][0]["outcome"] == "expired"
+    if partial:
+        assert payload["review_count"] == 0
+        assert payload["reviewed_by_state"] == {"exploitable": 1}
+    else:
+        assert payload["matches"][0]["outcome"] == "expired"
     assert payload["needs_review"] is True
 
 

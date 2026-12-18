@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import runpy
 import traceback
 from datetime import date, datetime
 from pathlib import Path
@@ -163,6 +164,37 @@ def test_qualifier_subset_subpath_and_literal_versions(tmp_path: Path) -> None:
     assert result.review_count == 4
     assert result.unmatched_decisions == ("review-1",)
     assert [m.purl for m in result.matches if m.applied_id == "review-2"] == [url]
+
+
+def test_ci_example_reports_both_counts(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    script = Path(__file__).resolve().parents[1] / "docs/examples/review_policy.py"
+    policy = runpy.run_path(str(script))["policy"]
+    path = _write(tmp_path / "reviews", EXACT)
+    assert policy(_compare(path, PAIR, ("ADV-2", PAIR[1]))) == 2
+    assert "Pending: 1, exploitable: 1" in capsys.readouterr().out
+    assert policy(_compare(path, PAIR)) == 3
+    assert policy(_compare(path)) == 0
+    partial = reconcile_matches(
+        (PAIR,), triage_path=path, coverage=ScanCoverage.INCOMPLETE, as_of=DAY
+    )
+    assert policy(partial) == 1
+
+
+def test_decision_date_round_trip(tmp_path: Path) -> None:
+    path = _write(tmp_path / "reviews", {**EXACT, "expires": "2026-05-01"})
+    decision = _compare(path, PAIR).decisions[0]
+    assert decision.expires == date(2026, 5, 1)
+    assert triage.ReviewedDecision(**decision.model_dump(exclude_unset=True)) == decision
+
+
+@pytest.mark.parametrize("coverage", [ScanCoverage.INCOMPLETE, ScanCoverage.UNKNOWN])
+def test_reviewed_matches_cannot_clear_partial_scan(tmp_path: Path, coverage) -> None:
+    result = reconcile_matches(
+        (PAIR,), triage_path=_write(tmp_path / "reviews", EXACT), coverage=coverage, as_of=DAY
+    )
+    assert result.review_count == 0
+    assert result.needs_review
+    assert result.reviewed_by_state == {"exploitable": 1}
 
 
 @pytest.mark.parametrize("coverage", [ScanCoverage.INCOMPLETE, ScanCoverage.UNKNOWN])
