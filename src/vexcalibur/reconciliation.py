@@ -60,7 +60,6 @@ class ReconciledMatch:
     purl: str
     outcome: MatchOutcome
     candidate_ids: tuple[str, ...] = ()
-    overridden_ids: tuple[str, ...] = ()
     applied_id: str | None = None
     analysis_state: VexAnalysisState | None = None
 
@@ -154,25 +153,22 @@ def _index_pairs(matches: tuple[_Pair, ...]) -> dict[_Pair, PackageURL]:
 
 def _resolve(
     pair: _Pair,
-    exact: list[ReviewedDecision],
-    broad: list[ReviewedDecision],
+    candidates: list[ReviewedDecision],
     as_of: date,
 ) -> ReconciledMatch:
-    # As with local findings, exact scope wins before looking at the review itself.
-    candidates = exact or broad
+    # Reconciliation surfaces overlaps for review, even across selector scopes.
     if not candidates:
         return ReconciledMatch(*pair, MatchOutcome.NEW)
     ids = tuple(d.decision_id for d in candidates)
-    overridden = tuple(d.decision_id for d in broad) if exact else ()
     if len(candidates) > 1:
-        return ReconciledMatch(*pair, MatchOutcome.AMBIGUOUS, ids, overridden)
+        return ReconciledMatch(*pair, MatchOutcome.AMBIGUOUS, ids)
     decision = candidates[0]
     if decision.expires is not None and decision.expires <= as_of:
-        return ReconciledMatch(*pair, MatchOutcome.EXPIRED, ids, overridden)
+        return ReconciledMatch(*pair, MatchOutcome.EXPIRED, ids)
     if decision.analysis_state is VexAnalysisState.IN_TRIAGE:
-        return ReconciledMatch(*pair, MatchOutcome.IN_TRIAGE, ids, overridden)
+        return ReconciledMatch(*pair, MatchOutcome.IN_TRIAGE, ids)
     return ReconciledMatch(
-        *pair, MatchOutcome.REVIEWED, ids, overridden, decision.decision_id, decision.analysis_state
+        *pair, MatchOutcome.REVIEWED, ids, decision.decision_id, decision.analysis_state
     )
 
 
@@ -198,8 +194,7 @@ def reconcile_matches(
     for pair, candidate in pairs.items():
         packages[_package_key(pair[0], candidate)].append(pair)
 
-    exact: dict[_Pair, list[ReviewedDecision]] = defaultdict(list)
-    broad: dict[_Pair, list[ReviewedDecision]] = defaultdict(list)
+    reviews: dict[_Pair, list[ReviewedDecision]] = defaultdict(list)
     unmatched: list[str] = []
     comparisons = 0
     for decision in decisions:
@@ -216,17 +211,15 @@ def reconcile_matches(
                 if versions and candidate.version not in versions:
                     continue
                 if selector.qualifiers.items() <= candidate.qualifiers.items():
-                    broad[pair].append(decision)
+                    reviews[pair].append(decision)
                     matched = True
         else:
             key = (decision.advisory_id, decision.purl)
             if key in pairs:
-                exact[key].append(decision)
+                reviews[key].append(decision)
                 matched = True
         if not matched:
             unmatched.append(decision.decision_id)
 
-    resolved = tuple(
-        _resolve(pair, exact.get(pair, []), broad.get(pair, []), as_of) for pair in sorted(pairs)
-    )
+    resolved = tuple(_resolve(pair, reviews.get(pair, []), as_of) for pair in sorted(pairs))
     return ReconciliationResult(as_of, coverage, resolved, decisions, tuple(unmatched))

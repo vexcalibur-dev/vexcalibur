@@ -9,7 +9,7 @@ publish a VEX document or contact a provider to compare results.
 From a checkout with Vexcalibur installed, run:
 
 ```sh
-python docs/examples/reconcile_releases.py
+uv run --frozen python docs/examples/reconcile_releases.py
 ```
 
 Open [the decisions](../examples/triage.json) alongside
@@ -32,8 +32,12 @@ umask 077
 report=$(mktemp) || exit 1
 trap 'rm -f -- "$report"' EXIT
 vexcalibur reconcile scan.json --triage triage.json --format json >"$report" || exit 1
-jq -e '.coverage == "complete" and .needs_review == false' "$report" >/dev/null || exit 2
-jq -e '(.reviewed_by_state.exploitable // 0) == 0' "$report" >/dev/null || exit 3
+policy=$(jq -er '
+  if .coverage != "complete" then 1
+  elif .needs_review then 2
+  elif (.reviewed_by_state.exploitable // 0) > 0 then 3
+  else 0 end' "$report") || exit 1
+exit "$policy"
 ```
 
 This example uses `jq` and assigns separate exit codes to operational

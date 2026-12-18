@@ -85,8 +85,9 @@ Every qualifier in the selector must match. The package can have additional
 qualifiers. For example, `?arch=amd64` also matches
 `?arch=amd64&distro=sid`.
 
-Exact decisions override all broad decisions for the pair, even if the
-exact review has expired. File order and qualifier count never break ties.
+Unlike VEX generation, reconciliation flags every overlap for review.
+If an exact decision overlaps a broad one, restrict the broad decision
+to the other versions. File order and qualifier count never break ties.
 The first applicable rule determines the outcome:
 
 | Condition | Outcome |
@@ -112,8 +113,7 @@ A policy that blocks known affected packages must also check
 The JSON report includes the comparison date (`as_of`) and one entry in
 `matches` per distinct advisory and versioned package URL. Only
 `reviewed` entries have a non-null `applied_id` and `analysis_state`.
-`candidate_ids` lists the decisions considered after exact overrides;
-`overridden_ids` lists the broad reviews they displaced.
+`candidate_ids` lists every decision that covers the pair.
 Each ID refers to a record in `decisions`. `unmatched_decisions` lists
 IDs whose scope covered no observed pair. The report contains package
 inventory and review evidence, so keep it out of public logs.

@@ -86,18 +86,17 @@ def test_two_releases(tmp_path: Path) -> None:
     assert _compare(reordered, other, second, fourth).to_json() == next_release.to_json()
 
 
-def test_exact_overrides_even_overlapping_broad_reviews(tmp_path: Path) -> None:
+def test_exact_and_broad_reviews_require_disambiguation(tmp_path: Path) -> None:
     path = _write(tmp_path / "reviews", BROAD, EXACT, {**BROAD, "decision_id": "review-3"})
     result = _compare(path, PAIR, ("ADV-1", "pkg:generic/demo@2"))
     exact, tied = result.matches
-    assert exact.analysis_state is VexAnalysisState.EXPLOITABLE
-    assert exact.candidate_ids == ("review-1",)
-    assert exact.overridden_ids == ("review-2", "review-3")
+    assert exact.outcome is MatchOutcome.AMBIGUOUS
+    assert exact.candidate_ids == ("review-1", "review-2", "review-3")
     assert tied.outcome is MatchOutcome.AMBIGUOUS
-    assert tied.candidate_ids == exact.overridden_ids
+    assert tied.candidate_ids == ("review-2", "review-3")
     assert tied.applied_id is tied.analysis_state is None
     assert result.unmatched_decisions == ()
-    assert result.review_count == 1
+    assert result.review_count == 2
 
 
 @pytest.mark.parametrize(
@@ -109,12 +108,11 @@ def test_exact_overrides_even_overlapping_broad_reviews(tmp_path: Path) -> None:
         ({"analysis_state": "in_triage"}, MatchOutcome.IN_TRIAGE),
     ],
 )
-def test_no_fallback_to_broad_decision(tmp_path: Path, change, outcome) -> None:
-    path = _write(tmp_path / "reviews", BROAD, {**EXACT, **change})
+def test_exact_decision_lifecycle(tmp_path: Path, change, outcome) -> None:
+    path = _write(tmp_path / "reviews", {**EXACT, **change})
     result = _compare(path, PAIR)
     (match,) = result.matches
     assert match.outcome is outcome
-    assert match.overridden_ids == ("review-2",)
     assert result.unmatched_decisions == ()
     if outcome is MatchOutcome.REVIEWED:
         assert match.applied_id == "review-1"
@@ -122,6 +120,15 @@ def test_no_fallback_to_broad_decision(tmp_path: Path, change, outcome) -> None:
         assert result.needs_review
         assert match.applied_id is match.analysis_state is None
         assert result.reviewed_by_state == {}
+
+
+def test_exact_negative_cannot_hide_broad_affected(tmp_path: Path) -> None:
+    negative = {**BROAD, "purl": PAIR[1], "allow_broad": False}
+    affected = {**EXACT, "purl": BROAD["purl"], "allow_broad": True}
+    result = _compare(_write(tmp_path / "reviews", negative, affected), PAIR)
+    assert result.needs_review
+    assert result.matches[0].outcome is MatchOutcome.AMBIGUOUS
+    assert result.matches[0].candidate_ids == ("review-1", "review-2")
 
 
 def test_conflicting_exact_reviews_do_not_choose_by_expiry(tmp_path: Path) -> None:
