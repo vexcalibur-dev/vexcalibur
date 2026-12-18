@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from collections import defaultdict
 from datetime import datetime, timezone
 from uuid import NAMESPACE_URL, UUID, uuid5
@@ -10,7 +11,7 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 from cyclonedx.model import XsUri
 from cyclonedx.model.bom import Bom, BomMetaData
 from cyclonedx.model.component import Component, ComponentType
-from cyclonedx.model.impact_analysis import ImpactAnalysisState
+from cyclonedx.model.impact_analysis import ImpactAnalysisJustification, ImpactAnalysisState
 from cyclonedx.model.vulnerability import (
     BomTarget,
     Vulnerability,
@@ -31,13 +32,25 @@ from vexcalibur.document import (
     validate_vex_document,
     vex_document_from_findings,
 )
-from vexcalibur.domain import ComponentIdentity, VexAnalysisState, VulnerabilityFinding
+from vexcalibur.domain import (
+    ComponentIdentity,
+    VexAnalysisState,
+    VexJustification,
+    VulnerabilityFinding,
+)
 from vexcalibur.render_budget import enforce_builtin_render_input_budget
 
 VexRenderError = _render.VexRenderError
 
-_AssertionGroupKey = tuple[str, str, str, VexAnalysisState, str]
-_CycloneDxAssertionKey = tuple[str, str, str, str, str, str, str, str]
+_AssertionGroupKey = tuple[str, str, str, VexAnalysisState, str, str]
+_CycloneDxAssertionKey = tuple[str, str, str, str, str, str, str, str, str]
+
+_JUSTIFICATIONS = {
+    VexJustification.VULNERABLE_CODE_NOT_PRESENT: ImpactAnalysisJustification.CODE_NOT_PRESENT,
+    VexJustification.VULNERABLE_CODE_NOT_IN_EXECUTE_PATH: (
+        ImpactAnalysisJustification.CODE_NOT_REACHABLE
+    ),
+}
 
 
 def render_cyclonedx_vex_json(
@@ -148,6 +161,17 @@ def _cyclonedx_vulnerability(
     affected_refs = tuple(sorted({assertion.product.key for assertion in assertions}))
     updated = _latest_modified_timestamp(assertions)
     representative = assertions[0]
+    detail = representative.analysis_detail
+    justification = None
+    reason = representative.justification
+    if reason is not None:
+        justification = _JUSTIFICATIONS.get(reason)
+        if justification is None:
+            logging.getLogger(__name__).warning(
+                "CycloneDX 1.6 has no equivalent for justification %s; using analysis.detail",
+                reason.value,
+            )
+            detail = f"{detail}\nJustification: {reason.value}"
     return Vulnerability(
         bom_ref=_vulnerability_bom_ref(
             group_key=group_key,
@@ -158,7 +182,8 @@ def _cyclonedx_vulnerability(
         updated=updated,
         analysis=VulnerabilityAnalysis(
             state=ImpactAnalysisState(analysis_state(representative).value),
-            detail=representative.analysis_detail,
+            detail=detail,
+            justification=justification,
         ),
         affects=[BomTarget(ref=product_ref) for product_ref in affected_refs],
     )
@@ -205,6 +230,7 @@ def _group_assertions(
                 vulnerability.source_url,
                 analysis_state(assertion),
                 assertion.analysis_detail,
+                assertion.justification.value if assertion.justification else "",
             )
         ].append(assertion)
     return tuple((group_key, tuple(grouped[group_key])) for group_key in sorted(grouped))
@@ -248,6 +274,11 @@ def _serial_number(
             "findings": [
                 {
                     "analysis_detail": assertion.analysis_detail,
+                    **(
+                        {"justification": assertion.justification.value}
+                        if assertion.justification
+                        else {}
+                    ),
                     "analysis_state": analysis_state(assertion).value,
                     "component_ref": assertion.product.key,
                     "id": assertion.vulnerability.id,
@@ -287,6 +318,7 @@ def _cyclonedx_assertion_key(assertion: VexAssertion) -> _CycloneDxAssertionKey:
         vulnerability.source_url,
         analysis_state(assertion).value,
         assertion.analysis_detail,
+        assertion.justification.value if assertion.justification else "",
         assertion.product.key,
         product_purl(assertion.product).to_string(),
         (
@@ -304,6 +336,7 @@ def _vulnerability_bom_ref(
     canonical = json.dumps(
         {
             "analysis_detail": group_key[4],
+            **({"justification": group_key[5]} if group_key[5] else {}),
             "analysis_state": group_key[3].value,
             "id": group_key[0],
             "source_name": group_key[1],
