@@ -336,8 +336,8 @@ behavior.
 
 CycloneDX output preserves those state names. OpenVEX maps them to its
 four-status model and requires state-specific evidence. CSAF maps them to
-product-status lists and requires product-scoped remediation or impact
-evidence where the VEX profile calls for it. SPDX 3 maps them to the security
+product-status lists and scopes remediations, flags, and impact threats
+to the products they cover. SPDX 3 maps them to the security
 profile's four VEX relationship classes with the same evidence rules as
 OpenVEX. OpenVEX and SPDX 3 reject nonidentical assertions for one
 vulnerability and product. CSAF can group same-status provenance and

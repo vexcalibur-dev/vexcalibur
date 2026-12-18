@@ -11,6 +11,7 @@ from vexcalibur.document import VexDocument, vex_document_from_findings
 from vexcalibur.domain import (
     ComponentIdentity,
     VexAnalysisState,
+    VexJustification,
     VexRemediationCategory,
     VulnerabilityFinding,
 )
@@ -73,6 +74,31 @@ def _validate(document_json: str) -> dict[str, object]:
     for statement in document["statements"]:
         assert statement["products"]
     return document
+
+
+@pytest.mark.parametrize("impact", [None, "Feature disabled."])
+def test_local_justifications(tmp_path: Path, impact: str | None) -> None:
+    path = tmp_path / "findings.json"
+    findings = [
+        {
+            "id": f"CVE-2026-{index:04d}",
+            "component_ref": "component:django",
+            "analysis_state": "not_affected",
+            "impact_statement": impact,
+            "justification": reason.value,
+        }
+        for index, reason in enumerate(VexJustification, start=1)
+    ]
+    path.write_text(json.dumps({"findings": findings}), encoding="utf-8")
+    generated = generate_vex_from_local_findings(
+        input_file=FIXTURE_ROOT / "sbom" / "cyclonedx-json-simple.json",
+        findings_file=path,
+        timestamp=TIMESTAMP,
+        renderer=OpenVexJsonRenderer(author="Test"),
+    )
+    statements = _validate(generated)["statements"]
+    assert {s["justification"] for s in statements} == {r.value for r in VexJustification}
+    assert all(s.get("impact_statement") == impact for s in statements)
 
 
 def test_render_openvex_matches_all_states_golden_and_official_schema() -> None:

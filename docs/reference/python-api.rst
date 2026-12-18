@@ -327,6 +327,13 @@ with the third-party ``packageurl`` package::
 .. autoclass:: VexAnalysisState
    :members:
 
+.. autoclass:: VexJustification
+   :members:
+
+   Only findings with ``analysis_state=VexAnalysisState.NOT_AFFECTED``
+   accept a ``justification``. For the CycloneDX mappings, see
+   :ref:`justifications`.
+
 .. autoclass:: VexRemediationCategory
    :members:
 
@@ -416,6 +423,21 @@ Enumeration values
    * - ``VexAnalysisState``
      - ``NOT_AFFECTED``
      - ``not_affected``
+   * - ``VexJustification``
+     - ``COMPONENT_NOT_PRESENT``
+     - ``component_not_present``
+   * - ``VexJustification``
+     - ``VULNERABLE_CODE_NOT_PRESENT``
+     - ``vulnerable_code_not_present``
+   * - ``VexJustification``
+     - ``VULNERABLE_CODE_NOT_IN_EXECUTE_PATH``
+     - ``vulnerable_code_not_in_execute_path``
+   * - ``VexJustification``
+     - ``VULNERABLE_CODE_CANNOT_BE_CONTROLLED_BY_ADVERSARY``
+     - ``vulnerable_code_cannot_be_controlled_by_adversary``
+   * - ``VexJustification``
+     - ``INLINE_MITIGATIONS_ALREADY_EXIST``
+     - ``inline_mitigations_already_exist``
    * - ``VexRemediationCategory``
      - ``MITIGATION``
      - ``mitigation``

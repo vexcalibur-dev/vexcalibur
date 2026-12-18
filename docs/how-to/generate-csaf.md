@@ -138,7 +138,7 @@ renderer to infer it from `analysis_detail`.
 | `exploitable` | `known_affected` | `action_statement` and `remediation_category` |
 | `in_triage` | `under_investigation` | None |
 | `false_positive` | `known_not_affected` | `impact_statement` |
-| `not_affected` | `known_not_affected` | `impact_statement` |
+| `not_affected` | `known_not_affected` | `justification`, `impact_statement`, or both |
 
 For an exploitable product, provide both the action and its machine-readable
 kind:
@@ -157,15 +157,17 @@ kind:
 Accepted remediation categories are `mitigation`, `no_fix_planned`,
 `none_available`, `vendor_fix`, and `workaround`.
 
-For an unaffected product, explain the impact explicitly:
+For `not_affected`, choose a [justification](justifications) that matches
+your review. If none fits, supply an `impact_statement` instead. You can
+also include both:
 
 ```json
 {
   "id": "CVE-2026-0005",
   "component_ref": "component:django",
   "analysis_state": "not_affected",
-  "analysis_detail": "The affected configuration is disabled.",
-  "impact_statement": "The deployment does not enable the affected configuration."
+  "justification": "vulnerable_code_not_in_execute_path",
+  "impact_statement": "No request handler calls the affected parser."
 }
 ```
 
@@ -217,8 +219,9 @@ error means a supplied value contains no usable text.
 `exploitable` finding lacks structured remediation evidence. Add both fields
 or correct the analysis state.
 
-`requires an impact_statement` means a `false_positive` or `not_affected`
-finding lacks an explicit impact. Add the field or correct the state.
+If the error says `require an impact_statement`, check `analysis_state`.
+For `false_positive`, add an `impact_statement`. For `not_affected`, add
+an `impact_statement` or a valid `justification`.
 
 `requires fixed_version` means a `resolved` finding does not confirm the fixed
 product version. Set it to the exact version in the emitted product package

@@ -141,6 +141,7 @@ def test_generation_snapshot_contract_covers_every_domain_field() -> None:
         "impact_statement",
         "fixed_version",
         "remediation_category",
+        "justification",
     )
 
 

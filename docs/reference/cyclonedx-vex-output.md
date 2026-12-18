@@ -20,19 +20,20 @@ JSON keys are sorted. Indentation is two spaces. The file ends with a newline.
 
 ## Vulnerability grouping
 
-One output entry represents findings that share all five values:
+One output entry represents findings that share these values:
 
 - vulnerability ID.
 - source name.
 - source URL.
 - analysis state.
 - analysis detail.
+- justification.
 
-The entry's `affects` array contains the sorted, unique component references from that group. The same vulnerability ID produces separate entries when its source, state, or detail differs.
+The entry's `affects` array contains the sorted, unique component references from that group. The same vulnerability ID produces separate entries when its source, state, detail, or justification differs.
 
 Each entry contains `id`, `bom-ref`, `source`, `references`, `analysis`, and `affects`. It includes `updated` when the source supplied a modified time.
 
-The `references` array repeats the vulnerability ID and source. `bom-ref` is derived from the five grouping values.
+The `references` array repeats the vulnerability ID and source. `bom-ref` is derived from the grouping values.
 
 ## Referenced components
 
@@ -64,6 +65,13 @@ Local findings accept these states:
 - `not_affected`
 
 The local default state is `in_triage`. Its default detail is `Provided by local findings file; manual exploitability analysis required.`
+
+When a `not_affected` finding supplies a reason, Vexcalibur writes
+`analysis.justification` if the
+[mapping table](justifications) gives a CycloneDX equivalent.
+Otherwise, it logs a warning and appends the supplied reason to
+`analysis.detail`. The reason contributes to the document serial number
+in either case.
 
 CycloneDX ignores the format-specific `action_statement`, `impact_statement`,
 `fixed_version`, and `remediation_category` evidence fields. They do not change
