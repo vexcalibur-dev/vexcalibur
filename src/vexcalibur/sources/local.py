@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -10,7 +11,15 @@ from typing import Any
 from urllib.parse import urlparse
 
 from packageurl import PackageURL
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    InstanceOf,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 from vexcalibur.domain import (
     ComponentIdentity,
@@ -26,6 +35,7 @@ from vexcalibur.url_policy import UrlUserinfoError, reject_url_userinfo
 
 MAX_LOCAL_FINDINGS_BYTES = 5 * 1024 * 1024
 MAX_LOCAL_FINDINGS = 10_000
+MAX_CANDIDATE_COMPARISONS = 100_000
 LOCAL_SOURCE_NAME = "Local"
 LOCAL_SOURCE_URL = "https://vexcalibur.dev/sources/local"
 LOCAL_ANALYSIS_DETAIL = "Provided by local findings file; manual exploitability analysis required."
@@ -58,7 +68,7 @@ class _LocalFindingModel(BaseModel):
 
     id: str = Field(min_length=1)
     component_ref: str | None = Field(default=None, min_length=1)
-    purl: str | None = Field(default=None, min_length=1)
+    purl: InstanceOf[PackageURL] | None = None
     source_name: str = Field(default=LOCAL_SOURCE_NAME, min_length=1)
     source_url: str = Field(default=LOCAL_SOURCE_URL, min_length=1)
     modified: datetime | None = None
@@ -80,16 +90,28 @@ class _LocalFindingModel(BaseModel):
             raise ValueError(msg)
         return self
 
-    @field_validator("purl")
+    @field_validator("purl", mode="before")
     @classmethod
-    def _validate_purl(cls, value: str | None) -> str | None:
+    def _validate_purl(cls, value: Any) -> PackageURL | None:
         if value is None:
             return None
         try:
-            return PackageURL.from_string(value).to_string()
+            purl = PackageURL.from_string(value)
+            purl.to_string()  # Reject text that cannot be encoded as a canonical URL.
         except ValueError as exc:
             msg = f"not a valid package URL: {exc}"
             raise ValueError(msg) from exc
+        if not purl.version:
+            # Normalization can silently drop restrictions from a selector.
+            location, fragment, _ = value.partition("#")
+            package, query, qualifiers = location.partition("?")
+            if purl.version == "" or "@" in package.rsplit("/", 1)[-1]:
+                raise ValueError("package URL has an empty version")
+            if query and len(purl.qualifiers) != len(qualifiers.split("&")):
+                raise ValueError("package URL has empty or duplicate qualifiers")
+            if fragment and not purl.subpath:
+                raise ValueError("package URL has an empty subpath")
+        return purl
 
     @field_validator("source_url")
     @classmethod
@@ -159,20 +181,39 @@ def load_local_findings(
 ) -> tuple[VulnerabilityFinding, ...]:
     """Load provider-neutral vulnerability findings from a local JSON document."""
     document = _parse_local_findings_document(path)
-    components_by_ref = {component.ref: component for component in components}
-    components_by_purl: dict[str, list[ComponentIdentity]] = defaultdict(list)
-    for component in components:
-        components_by_purl[component.purl.to_string()].append(component)
+    index = _ComponentIndex(components)
+    findings: list[VulnerabilityFinding] = []
+    selectors: list[_LocalFindingModel] = []
+    for model in document.findings:
+        if model.component_ref is None and model.purl is not None and model.purl.version is None:
+            selectors.append(model)
+        else:
+            ref, purl = index.exact(model, path)
+            findings.append(_finding_from_model(model, ref, purl))
 
-    return tuple(
-        _finding_from_model(
-            model,
-            path=path,
-            components_by_ref=components_by_ref,
-            components_by_purl=components_by_purl,
-        )
-        for model in document.findings
-    )
+    # Resolve all exact findings first, regardless of where an exception appears.
+    exact = {(finding.component_ref, finding.id) for finding in findings}
+    selected: set[tuple[str, str]] = set()
+    match_count = len(findings)
+    for model in selectors:
+        assert model.purl is not None
+        for ref, purl in index.select(model.purl, path):
+            match_count += 1
+            if match_count > MAX_LOCAL_FINDINGS:
+                msg = f"Local findings {path} exceeds {MAX_LOCAL_FINDINGS} component matches"
+                raise LocalFindingsError(msg)
+            key = (ref, model.id)
+            if key in exact:
+                continue
+            if key in selected:
+                msg = (
+                    f"Local findings {path} has overlapping versionless purls for "
+                    f"{model.id!r} on component_ref {ref!r}"
+                )
+                raise LocalFindingsError(msg)
+            selected.add(key)
+            findings.append(_finding_from_model(model, ref, purl))
+    return tuple(findings)
 
 
 def _parse_local_findings_document(path: Path) -> _LocalFindingsDocument:
@@ -236,23 +277,15 @@ def _format_validation_location(location: object) -> str:
 
 def _finding_from_model(
     model: _LocalFindingModel,
-    *,
-    path: Path,
-    components_by_ref: dict[str, ComponentIdentity],
-    components_by_purl: dict[str, list[ComponentIdentity]],
+    ref: str,
+    purl: str,
 ) -> VulnerabilityFinding:
-    component = _component_for_model(
-        model,
-        path=path,
-        components_by_ref=components_by_ref,
-        components_by_purl=components_by_purl,
-    )
     return VulnerabilityFinding(
         id=model.id,
         source_name=model.source_name,
         source_url=model.source_url,
-        component_ref=component.ref,
-        purl=component.purl.to_string(),
+        component_ref=ref,
+        purl=purl,
         modified=model.modified,
         analysis_state=model.analysis_state,
         analysis_detail=model.analysis_detail,
@@ -264,39 +297,97 @@ def _finding_from_model(
     )
 
 
-def _component_for_model(
-    model: _LocalFindingModel,
-    *,
-    path: Path,
-    components_by_ref: dict[str, ComponentIdentity],
-    components_by_purl: dict[str, list[ComponentIdentity]],
-) -> ComponentIdentity:
-    if model.component_ref is not None:
-        component = components_by_ref.get(model.component_ref)
-        if component is None:
+_PackageKey = tuple[str, str | None, str, str | None]
+
+
+def _package_key(purl: PackageURL) -> _PackageKey:
+    return purl.type, purl.namespace, purl.name, purl.subpath
+
+
+class _ComponentIndex:
+    def __init__(self, components: tuple[ComponentIdentity, ...]) -> None:
+        self.by_ref: dict[str, str] = {}
+        self.by_purl: dict[str, list[str]] = defaultdict(list)
+        self.by_package: dict[_PackageKey, list[tuple[str, PackageURL]]] = defaultdict(list)
+        self.unchecked_versions: dict[str, str] = {}
+        self.comparisons = 0
+        for component in components:
+            purl = component.purl.to_string()
+            if component.ref in self.by_ref:
+                raise LocalFindingsError(f"Duplicate component_ref {component.ref!r}")
+            self.by_ref[component.ref] = purl
+            if purl not in self.by_purl:
+                self.by_package[_package_key(component.purl)].append((purl, component.purl))
+                if component.purl.version is None and component.version:
+                    self.unchecked_versions[purl] = component.version
+            self.by_purl[purl].append(component.ref)
+
+    def exact(self, model: _LocalFindingModel, path: Path) -> tuple[str, str]:
+        if model.component_ref is None:
+            assert model.purl is not None
+            canonical = model.purl.to_string()
+            return self._unique_ref(canonical, path), canonical
+
+        purl = self.by_ref.get(model.component_ref)
+        if purl is None:
             msg = f"Local findings {path} references unknown component_ref {model.component_ref!r}"
             raise LocalFindingsError(msg)
-        if model.purl is not None and model.purl != component.purl.to_string():
+        if model.purl is not None and model.purl.to_string() != purl:
             msg = (
-                f"Local findings {path} purl {model.purl!r} does not match "
+                f"Local findings {path} purl {model.purl.to_string()!r} does not match "
                 f"component_ref {model.component_ref!r}"
             )
             raise LocalFindingsError(msg)
-        return component
+        return model.component_ref, purl
 
-    if model.purl is None:
-        msg = f"Local findings {path} must include component_ref or purl"
-        raise LocalFindingsError(msg)
+    def select(self, selector: PackageURL, path: Path) -> Iterator[tuple[str, str]]:
+        candidates = self.by_package.get(_package_key(selector), [])
+        self.comparisons += len(candidates)
+        if self.comparisons > MAX_CANDIDATE_COMPARISONS:
+            msg = f"Local findings {path} exceeds {MAX_CANDIDATE_COMPARISONS} candidate comparisons"
+            raise LocalFindingsError(msg)
 
-    matching_components = components_by_purl.get(model.purl, [])
-    if not matching_components:
-        msg = f"Local findings {path} references unknown purl {model.purl!r}"
-        raise LocalFindingsError(msg)
-    if len(matching_components) > 1:
-        refs = ", ".join(sorted(component.ref for component in matching_components))
-        msg = (
-            f"Local findings {path} purl {model.purl!r} matches multiple components; "
-            f"use component_ref. Matching refs: {refs}"
-        )
-        raise LocalFindingsError(msg)
-    return matching_components[0]
+        matched = False
+        for purl, candidate in candidates:
+            if selector.qualifiers.items() <= candidate.qualifiers.items():
+                ref = self._unique_ref(purl, path)
+                self._check_product_version(purl, candidate, ref, path)
+                matched = True
+                yield ref, purl
+        if not matched:
+            msg = f"Local findings {path} references unknown purl {selector.to_string()!r}"
+            raise LocalFindingsError(msg)
+
+    def _check_product_version(
+        self, purl: str, candidate: PackageURL, ref: str, path: Path
+    ) -> None:
+        # Renderers can add the separate SBOM version. Check each matched URL only once.
+        version = self.unchecked_versions.get(purl)
+        if version is None:
+            return
+        try:
+            versioned = candidate._replace(version=version).to_string()
+        except ValueError as exc:
+            msg = f"Local findings {path} encountered an invalid version for component_ref {ref!r}"
+            raise LocalFindingsError(msg) from exc
+        if versioned != purl and versioned in self.by_purl:
+            msg = (
+                f"Local findings {path} matches multiple components for product "
+                f"{versioned!r}; use component_ref"
+            )
+            raise LocalFindingsError(msg)
+        del self.unchecked_versions[purl]
+
+    def _unique_ref(self, purl: str, path: Path) -> str:
+        matches = self.by_purl.get(purl, [])
+        if not matches:
+            msg = f"Local findings {path} references unknown purl {purl!r}"
+            raise LocalFindingsError(msg)
+        if len(matches) > 1:
+            refs = ", ".join(sorted(matches))
+            msg = (
+                f"Local findings {path} purl {purl!r} matches multiple components; "
+                f"use component_ref. Matching refs: {refs}"
+            )
+            raise LocalFindingsError(msg)
+        return matches[0]

@@ -114,9 +114,9 @@ identifiers are long IRIs, matching by package URL is usually easier:
 }
 ```
 
-A `purl` match requires exactly one SBOM package with that package URL. See
-the [local findings reference](../reference/local-findings.md) for the full
-matching rules.
+This versioned `purl` must match exactly one SBOM package. Before omitting
+the version, check the {ref}`rules for matching across versions <matches-across-versions>`
+in the [local findings reference](../reference/local-findings.md).
 
 ## Resolve common failures
 
