@@ -830,7 +830,7 @@ def _validated_osv_headers(headers: Mapping[str, str] | None) -> dict[str, str]:
 def ensure_osv_url_allowed(*, osv_base_url: str, allow_public_osv: bool) -> None:
     """Reject public OSV URLs unless the caller explicitly opted in."""
     validate_osv_base_url(osv_base_url)
-    if is_public_osv_url(osv_base_url) and not allow_public_osv:
+    if is_public_osv_url(osv_base_url) and allow_public_osv is not True:
         msg = (
             "public OSV queries require explicit opt-in; pass --allow-public-osv "
             "or configure a private OSV mirror with --osv-url"

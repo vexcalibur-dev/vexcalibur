@@ -8,6 +8,7 @@ from typer.testing import CliRunner
 
 import vexcalibur.api as api
 from vexcalibur.cli import app
+from vexcalibur.sources.osv import ensure_osv_url_allowed
 
 CANARY = "private-scan-canary"
 PACKAGE = {"type": "library", "name": "demo", "purl": "pkg:generic/demo@1", "bom-ref": "demo"}
@@ -40,6 +41,8 @@ def _unexpected(*args, **kwargs):
 
 @pytest.mark.parametrize("consent", ["false", "true", 1, 42, ["yes"], object(), False])
 def test_public_consent_requires_literal_true_before_io(monkeypatch, tmp_path, consent):
+    with pytest.raises(api.OsvConfigurationError):
+        ensure_osv_url_allowed(osv_base_url="https://api.osv.dev", allow_public_osv=consent)
     monkeypatch.setattr("vexcalibur.scan.load_inventory", _unexpected)
     monkeypatch.setattr("vexcalibur.scan.resolve_github_token", _unexpected)
     monkeypatch.setattr("vexcalibur.scan.GithubSbomClient", _unexpected)
