@@ -69,7 +69,9 @@ specification version must be opt-in; it cannot replace an existing selector's
 output or change the default within 1.x.
 
 For built-in renderers, repeatability means the same installed release,
-input, findings, metadata, and timestamp produce the same output. Custom
+input, findings, metadata, and timestamp produce the same output. For an
+[OpenVEX revision](document-revisions), the previous
+document is also an input. Custom
 sources and renderers own their repeatability; Vexcalibur cannot make
 arbitrary extension code deterministic. The built-in guarantee does not
 promise byte-identical

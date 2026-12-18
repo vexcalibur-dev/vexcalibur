@@ -319,6 +319,29 @@ with the third-party ``packageurl`` package::
 .. autoclass:: OpenVexJsonRenderer
    :members:
 
+The keyword-only arguments ``document_id`` and ``previous`` default to
+``None``. Set ``document_id`` to an absolute IRI for a new document.
+For a revision, pass the previous JSON **text** (at most 25 MiB in UTF-8),
+not a path or a parsed dictionary:
+
+.. code-block:: python
+
+   from pathlib import Path
+
+   from vexcalibur.api import OpenVexJsonRenderer
+
+   renderer = OpenVexJsonRenderer(
+       author="Example Security Team",
+       role="VEX document producer",
+       previous=Path("published.json").read_text(encoding="utf-8"),
+   )
+
+Construction raises ``OpenVexRenderError`` for an unsupported document or
+a conflicting ``document_id``. Pass ``renderer=renderer`` to generation.
+The requested timestamp dates a change, not the original issue. Construct
+a new renderer for each published revision; rendering doesn't replace
+``previous``. See :doc:`OpenVEX output <openvex-output>`.
+
 .. autoclass:: Csaf20DocumentMetadata
 
 .. autoclass:: Csaf20VexJsonRenderer

@@ -242,7 +242,7 @@ The report path:
 
 - must be absent or name a regular file or symbolic link, not a directory,
   FIFO, socket, or device;
-- must not alias the inventory, local findings, or VEX output path;
+- must not alias the inventory, local findings, previous OpenVEX document, or VEX output path;
 - must not alias redirected standard output or standard error;
 - must have an existing parent directory.
 

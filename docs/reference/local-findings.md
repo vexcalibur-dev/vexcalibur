@@ -37,6 +37,7 @@ The top-level value is an object with one required `findings` array. Unknown fie
 | `purl` | One selector required | — | Valid package URL that matches exactly one parsed component. |
 | `source_name` | No | `Local` | Non-empty string. |
 | `source_url` | No | `https://vexcalibur.dev/sources/local` | HTTP or HTTPS URL with a host and no username or password. CSAF output also requires ASCII RFC 3986 syntax. |
+| `description` | No | Omitted | Nonblank text describing the vulnerability. OpenVEX writes it to `vulnerability.description`. |
 | `modified` | No | Omitted | ISO-8601 timestamp string. Naive values are treated as UTC. |
 | `analysis_state` | No | `in_triage` | One of the states listed below. |
 | `analysis_detail` | No | `Provided by local findings file; manual exploitability analysis required.` | Non-empty human-readable analysis. |
@@ -54,6 +55,12 @@ Do not put credentials or secrets in `source_url`, including its query string. V
 
 CycloneDX output ignores `action_statement`, `impact_statement`, `fixed_version`, and `remediation_category`. These fields do not change CycloneDX grouping, content, or document identity.
 
+For OpenVEX, use an advisory URL for `source_url` or omit the field.
+The default URL identifies the local source, not a vulnerability. See
+[Vulnerability identity](vulnerability-identity) for when
+the URL becomes `vulnerability.@id`. Use `description` for the flaw and
+`analysis_detail` for your assessment of this product.
+
 OpenVEX ignores `remediation_category`. It does not change OpenVEX grouping,
 content, or document identity. CSAF emits the category with a product-scoped
 remediation and will not infer one from `action_statement` or
@@ -62,7 +69,8 @@ remediation and will not infer one from `action_statement` or
 OpenVEX and SPDX 3 reject nonidentical assertions for the same vulnerability
 ID and emitted product package URL. Differences in source, state, analysis
 detail, action statement, impact statement, justification, fixed version, or modification
-time make assertions nonidentical for both; SPDX 3 also distinguishes
+time make assertions nonidentical for both. OpenVEX also distinguishes
+vulnerability descriptions. SPDX 3 also distinguishes
 remediation categories. CSAF groups provenance and evidence when the
 effective product status agrees, including multiple action or impact objects,
 but rejects contradictory effective statuses for the pair.

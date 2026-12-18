@@ -1,6 +1,6 @@
 # OpenVEX output
 
-`vexcalibur generate --format openvex` writes OpenVEX 0.2.0 JSON. A controlled timestamp and finding set produce repeatable output. Vexcalibur implements the renderer without an OpenVEX runtime library.
+`vexcalibur generate --format openvex` writes OpenVEX 0.2.0 JSON. Vexcalibur implements the renderer without an OpenVEX runtime library.
 
 Vexcalibur targets the [OpenVEX 0.2.0 specification](https://github.com/openvex/spec/blob/7667061835da09300f913e26be10ee03c05e784d/OPENVEX-SPEC.md). Tests use the [official schema at commit `a68ccd1`](https://github.com/openvex/spec/blob/a68ccd19b15a9604d28ef66ebf33f27a772ba4ec/openvex_json_schema.json). The release tag predates that schema file, so the repository vendors and pins the later schema.
 
@@ -9,17 +9,50 @@ Vexcalibur targets the [OpenVEX 0.2.0 specification](https://github.com/openvex/
 | Field | Value |
 | --- | --- |
 | `@context` | `https://openvex.dev/ns/v0.2.0` |
-| `@id` | Content-derived `urn:uuid:` identifier |
+| `@id` | Previous document ID, explicit `--document-id`, or a content-derived `urn:uuid:` |
 | `author` | Required `--author` value, trimmed at both ends |
 | `role` | Optional `--author-role` value |
-| `timestamp` | `--timestamp` in UTC; otherwise the current UTC time |
-| `version` | `1` |
+| `timestamp` | Original issue time. For a new document, `--timestamp` in UTC or the current UTC time. |
+| `last_updated` | Time of the most recent revision, omitted on first issue |
+| `version` | Starts at `1` and advances by one per revision |
 | `tooling` | `Vexcalibur` |
 | `statements` | One or more grouped findings |
 
 JSON keys are sorted. Indentation is two spaces, and the file ends with a newline.
 
-The identifier is UUIDv5 over the canonical document content before `@id` is added. It includes the timestamp, author, role, tooling, and statements. A content change creates a new document identifier instead of claiming to revise the same document.
+Without either identity option, Vexcalibur computes a UUIDv5 over the canonical
+document before adding `@id`. Even a new timestamp changes that ID.
+`--document-id` sets an absolute IRI without user information. It doesn't
+fetch the document or recover its version.
+
+(document-revisions)=
+## Document revisions
+
+`--previous` keeps the previous `@id` and issue `timestamp`. Supply the full
+current assessment, including the author and any role. If you also pass
+`--document-id`, it must match the previous `@id` exactly. Vexcalibur compares
+the two documents; it doesn't merge their findings.
+
+| Change | Result |
+| --- | --- |
+| Only the requested time, JSON formatting, statement order, product order, or grouping differs | Keep the previous version and `last_updated`, including its absence. |
+| Add, remove, or change a product's assertion, or change the author, role, or tooling | Increment the version and set `last_updated` to `--timestamp` or the current UTC time. |
+
+Each comparison includes the full statement for a product. Changing a
+description or a source date in `status_notes` counts even if the status
+stays the same. A revision cannot predate the previous `last_updated` or,
+if absent, the issue time.
+
+Use a previous [standalone document](revise-a-document)
+in the format described here. Vexcalibur accepts older vulnerabilities with
+only a `name`. Adding an advisory `@id` on regeneration counts as a revision.
+
+Not every schema-valid OpenVEX document qualifies. The reader requires the
+versioned context above, timestamps with a time zone, and an integer version
+from 1 through 9223372036854775807. The maximum cannot advance. Each product
+must have the same versioned package URL in `@id` and `identifiers.purl`.
+The reader rejects repeated vulnerability name and product pairs, unknown
+fields, and structures such as subcomponents or statement timestamps.
 
 ## State mapping
 
@@ -45,6 +78,7 @@ Each explicit evidence field is valid only for its listed states. Vexcalibur doe
 One statement represents findings that share these values:
 
 - vulnerability ID.
+- vulnerability description.
 - source name and URL.
 - original analysis state.
 - analysis detail.
@@ -58,7 +92,27 @@ The statement contains sorted, unique products from the group. A difference in a
 
 One vulnerability and emitted product may have only one effective assertion. Vexcalibur rejects nonidentical assertions for the same vulnerability ID and product package URL. Identical duplicate findings collapse into one assertion.
 
-`vulnerability.name` contains the finding ID. Vexcalibur does not put the source URL in `vulnerability.@id` because a provider homepage may not identify a specific vulnerability.
+(vulnerability-identity)=
+## Vulnerability identity
+
+`vulnerability.name` contains the finding ID. The optional
+`vulnerability.description` describes the flaw, not its impact on a product.
+Changing the description changes the content-derived document ID on a fresh
+run. With `--previous`, it changes the version instead.
+
+Vexcalibur keeps `source_url` in `status_notes` and also copies it to
+`vulnerability.@id` unless one of these conditions applies:
+
+- The source marks the URL as shared. This includes the default local
+  source URL and OSV provider URLs, including provenance aliases.
+- The URL points to a site root with no query or fragment.
+- More than one vulnerability ID uses the URL in this document. The check
+  ignores host case and trailing slashes on the path.
+
+The renderer requires an absolute IRI without user information. It doesn't
+visit the URL to verify what it identifies. A feed path used for just one
+finding can look like an advisory, so supply a URL specific to the flaw.
+Two products can share that URL for the same vulnerability.
 
 ## Product identity
 
