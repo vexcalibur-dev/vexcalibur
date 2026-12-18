@@ -19,7 +19,8 @@ classes are:
 | --- | --- |
 | `0` | Success, including a help request |
 | `1` | A handled configuration, input, provider, rendering, or output failure |
-| `2` | A command-line syntax or parameter parsing error |
+| `2` | A command-line syntax or parameter parsing error, or invalid scan input or configuration |
+| `3` | Incomplete scan coverage. The result lists skipped components. |
 
 Some invalid combinations of otherwise parsed options return `1`, not `2`.
 Use the command-specific table rather than assuming every invalid invocation
@@ -27,6 +28,7 @@ has the same status. Signals, interpreter failures, and unexpected defects
 can produce other nonzero statuses. Automation must treat all nonzero
 statuses as failure.
 
+For `scan`, consume `--format json` rather than parsing the table.
 For `generate`, standard output is the VEX document unless `--output` selects
 a file. An execution report is a separate machine-readable interface. Help
 layout, completion scripts, diagnostic wording, and `query-osv`'s human-readable
