@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from vexcalibur import reconciliation, triage
-from vexcalibur.domain import VexAnalysisState, VexJustification
+from vexcalibur.domain import VexJustification
 from vexcalibur.reconciliation import (
     MatchOutcome,
     ReconciliationError,
