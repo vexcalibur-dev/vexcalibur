@@ -597,6 +597,19 @@ def test_existing_nonempty_goldens_are_cross_format_equivalent() -> None:
     }
 
 
+def test_openvex_advisory_must_match_the_corresponding_cyclonedx_source() -> None:
+    golden_root = ROOT / "tests" / "golden"
+    cyclonedx = release_evidence.load_json(golden_root / "cyclonedx-vex-all-analysis-states.json")
+    openvex = release_evidence.load_json(golden_root / "openvex-vex-all-analysis-states.json")
+    csaf = release_evidence.load_json(golden_root / "csaf-vex-all-analysis-states.json")
+    vulnerability = openvex["statements"][0]["vulnerability"]
+    vulnerability["description"] = "An advisory description."
+    release_evidence.compare_vex_formats(cyclonedx, openvex, csaf)
+    vulnerability["@id"] = openvex["statements"][1]["vulnerability"]["@id"]
+    with pytest.raises(release_evidence.EvidenceError, match="vulnerability identity"):
+        release_evidence.compare_vex_formats(cyclonedx, openvex, csaf)
+
+
 def test_cyclonedx_assertions_reject_ambiguous_component_identity() -> None:
     document = {
         "components": [

@@ -7,6 +7,7 @@ import pytest
 from jsonschema import Draft202012Validator, FormatChecker
 from packageurl import PackageURL
 
+from vexcalibur import api
 from vexcalibur.document import VexDocument, vex_document_from_findings
 from vexcalibur.domain import (
     ComponentIdentity,
@@ -23,6 +24,11 @@ from vexcalibur.openvex import (
     render_openvex_json,
 )
 from vexcalibur.sbom import load_cyclonedx_json
+from vexcalibur.sources.osv import (
+    OsvQueryResult,
+    OsvVulnerabilitySummary,
+    findings_from_osv_results,
+)
 from vexcalibur.vex import parse_timestamp
 
 FIXTURE_ROOT = Path(__file__).parent / "fixtures"
@@ -243,7 +249,7 @@ def test_openvex_groups_products_and_is_input_order_independent() -> None:
                 "(https://security.example.test/vulnerabilities/CVE-2026-0001)\n"
                 "Original Vexcalibur analysis state: in_triage"
             ),
-            "vulnerability": {"name": "CVE-2026-0001"},
+            "vulnerability": {"name": "CVE-2026-0001", "@id": first.source_url},
         }
     ]
 
@@ -276,6 +282,7 @@ def test_openvex_ignores_remediation_category() -> None:
         "source",
         "detail",
         "modified",
+        "description",
         "state",
     ),
 )
@@ -289,6 +296,8 @@ def test_openvex_rejects_overlapping_assertions_for_one_product(
         second = replace(base, analysis_detail="A different analysis.")
     elif conflict_kind == "modified":
         second = replace(base, modified=parse_timestamp("2026-06-24T00:00:00Z"))
+    elif conflict_kind == "description":
+        second = replace(base, description="Different descriptions cannot be merged.")
     else:
         second = replace(
             base,
@@ -539,6 +548,7 @@ def test_openvex_rejects_fixed_version_for_unresolved_finding() -> None:
         ("source_name", replace(_finding(), source_name=" ")),
         ("source_url", replace(_finding(), source_url=" ")),
         ("analysis_detail", replace(_finding(), analysis_detail=" ")),
+        ("description", replace(_finding(), description=" ")),
         ("action_statement", replace(_finding(), action_statement=" ")),
         (
             "impact_statement",
@@ -569,3 +579,195 @@ def test_openvex_rejects_empty_finding_text(
             author="Example Security Team",
             timestamp=TIMESTAMP,
         )
+
+
+def test_revision_compares_effective_assertions_not_input_or_json_order() -> None:
+    components = _components()
+    one = replace(_finding(), description="Library parser error.")
+    two = replace(one, component_ref=components[1].ref, purl=components[1].purl.to_string())
+    other = replace(two, id="CVE-2026-0002", source_url="https://example.test/2")
+    original = api.OpenVexJsonRenderer("Team", "Reviewer").render(
+        components=components, findings=(one, two, other), timestamp=TIMESTAMP
+    )
+    document = _validate(original)
+    statements = document["statements"]
+    assert len(statements) == 2
+    assert len(statements[0]["products"]) == 2
+    statements.reverse()
+    statements[1]["products"].reverse()
+    for split in (False, True):
+        if split:
+            statements.append({**statements[1], "products": [statements[1]["products"].pop()]})
+        previous = json.dumps(document)
+        renderer = api.OpenVexJsonRenderer("Team", "Reviewer", previous=previous)
+        assert renderer.render(components=components, findings=(other, two, one, one)) == original
+
+    revised = renderer.render(
+        components=components,
+        findings=(other, one, replace(two, description="Different advisory text.")),
+        timestamp=parse_timestamp("2026-06-24T03:00:00+03:00"),
+    )
+    revision = _validate(revised)
+    assert len(revision["statements"]) == 3
+    assert revision["@id"] == document["@id"]
+    assert revision["timestamp"] == document["timestamp"]
+    assert revision["last_updated"] == "2026-06-24T00:00:00Z"
+    assert revision["version"] == 2
+    with pytest.raises(api.OpenVexRenderError, match="predates"):
+        api.OpenVexJsonRenderer("Team", previous=revised).render(
+            components=components, findings=(one,), timestamp=TIMESTAMP
+        )
+
+
+@pytest.mark.parametrize("source_url", ["https://osv.dev/", "https://mirror.test/api/feed"])
+def test_osv_provenance_is_not_an_advisory_even_for_one_finding(source_url: str) -> None:
+    component = _components()[0]
+    findings = findings_from_osv_results(
+        components=(component,),
+        results=[
+            OsvQueryResult(
+                purl=component.purl.to_string(),
+                vulnerabilities=(OsvVulnerabilitySummary(id="CVE-1"),),
+            )
+        ],
+        source_name="Test feed",
+        source_url=source_url,
+        analysis_detail="Checking.",
+    )
+    rendered = api.OpenVexJsonRenderer("Test").render(components=(component,), findings=findings)
+    statement = _validate(rendered)["statements"][0]
+    assert statement["vulnerability"] == {"name": "CVE-1"}
+    assert source_url in statement["status_notes"]
+
+
+def test_homepage_and_shared_urls_stay_in_notes() -> None:
+    findings = (
+        _finding(source_url="https://example.test/"),
+        _finding(vulnerability_id="A", source_url="https://example.test/feed"),
+        _finding(vulnerability_id="B", source_url="https://EXAMPLE.test/feed/"),
+        _finding(
+            vulnerability_id="C",
+            source_url="https://example.test/custom",
+        ),
+    )
+    rendered = api.OpenVexJsonRenderer("Test").render(
+        components=_components(),
+        findings=(*findings, replace(findings[-1], source_url_is_shared=True)),
+    )
+    statements = _validate(rendered)["statements"]
+    assert len(statements) == len(findings)
+    assert all("@id" not in item["vulnerability"] for item in statements)
+    for finding in findings:
+        assert any(finding.source_url in item["status_notes"] for item in statements)
+
+
+@pytest.mark.parametrize(
+    "document_id",
+    [
+        "",
+        "relative/path",
+        "https:///missing",
+        "https://example.test/bad path",
+        "https://user@example.test",
+        "https://example.test:bad",
+        "https://example.test/%GG",
+        "urn:",
+        "https://test/\n",
+    ],
+)
+def test_explicit_id_must_be_safe_and_absolute(document_id: str) -> None:
+    with pytest.raises(api.OpenVexRenderError, match="absolute IRI") as exc:
+        api.OpenVexJsonRenderer("Test", document_id=document_id)
+    assert "user@" not in str(exc.value)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("@context", "https://example.test"),
+        ("@id", "relative"),
+        ("version", True),
+        ("version", 0),
+        ("version", 1.0),
+        ("version", 2**63),
+        ("author", " "),
+        ("role", None),
+        ("timestamp", "2026-01-01"),
+        ("timestamp", "2026-02-30T00:00:00Z"),
+        ("last_updated", "2000-01-01T00:00:00Z"),
+        ("statements", []),
+        ("statements", [{}]),
+        ("unknown", "secret"),
+    ],
+)
+def test_invalid_previous_metadata(field: str, value: object) -> None:
+    data = json.loads((GOLDEN_ROOT / "openvex-vex-all-analysis-states.json").read_bytes())
+    data[field] = value
+    with pytest.raises(api.OpenVexRenderError, match="previous OpenVEX"):
+        api.OpenVexJsonRenderer("Test", previous=json.dumps(data))
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("vulnerability", {"name": " "}),
+        ("vulnerability", None),
+        ("products", [{}]),
+        ("products", []),
+        ("products", [None]),
+        ("status", "unknown"),
+        ("status", "affected"),
+        ("justification", "unknown"),
+        ("status_notes", None),
+        ("unexpected", True),
+    ],
+)
+def test_invalid_previous_statement(field: str, value: object) -> None:
+    data = json.loads((GOLDEN_ROOT / "openvex-vex-all-analysis-states.json").read_bytes())
+    data["statements"][0][field] = value
+    with pytest.raises(api.OpenVexRenderError, match="previous OpenVEX"):
+        api.OpenVexJsonRenderer("Test", previous=json.dumps(data))
+
+
+def test_reject_duplicate_previous_assertion() -> None:
+    data = json.loads((GOLDEN_ROOT / "openvex-vex-all-analysis-states.json").read_bytes())
+    data["statements"].append(data["statements"][0])
+    with pytest.raises(api.OpenVexRenderError, match="previous OpenVEX"):
+        api.OpenVexJsonRenderer("Test", previous=json.dumps(data))
+
+
+def test_revision_cannot_overflow_go_version() -> None:
+    data = json.loads((GOLDEN_ROOT / "openvex-vex-all-analysis-states.json").read_bytes())
+    data["version"] = 2**63 - 1
+    renderer = api.OpenVexJsonRenderer("Test", previous=json.dumps(data))
+    with pytest.raises(api.OpenVexRenderError, match="cannot be incremented"):
+        renderer.render(components=_components(), findings=(_finding(),))
+
+
+@pytest.mark.parametrize("change", ["legacy", "author", "tooling", "role", "evidence", "removal"])
+def test_revise_changed_document_from_arbitrary_version(change: str) -> None:
+    data = json.loads((GOLDEN_ROOT / "openvex-vex-all-analysis-states.json").read_bytes())
+    author, role = data["author"], data["role"]
+    data["version"] = 45
+    data["timestamp"] = "2026-06-23T00:00:00.123Z"
+    if change == "legacy":
+        for statement in data["statements"]:
+            statement["vulnerability"].pop("@id")
+    elif change == "evidence":
+        data["statements"][1]["action_statement"] = "Disable the feature."
+    elif change == "removal":
+        data["statements"].pop()
+    else:
+        data[change] = "Another publisher"
+    renderer = api.OpenVexJsonRenderer(author, role, previous=json.dumps(data))
+    result = api.generate_vex_from_local_findings_result(
+        input_file=FIXTURE_ROOT / "sbom" / "cyclonedx-json-simple.json",
+        findings_file=FIXTURE_ROOT / "findings" / "all-analysis-states.json",
+        renderer=renderer,
+        timestamp=parse_timestamp("2026-06-24T00:00:00Z"),
+    )
+    revision = _validate(result.rendered_document)
+    assert revision["version"] == data["version"] + 1
+    assert revision["timestamp"] == data["timestamp"]
+    assert revision["@id"] == data["@id"]
+    assert revision["last_updated"] == "2026-06-24T00:00:00Z"

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from typing import Protocol, runtime_checkable
@@ -103,6 +103,8 @@ class VulnerabilityFinding:
         fixed_version: First known fixed version, when applicable.
         remediation_category: Kind of remediation represented by the action.
         justification: Machine-readable reason for a not_affected assessment.
+        description: Optional description of the vulnerability, independent of the assessment.
+        source_url_is_shared: True when the URL identifies a feed or provider, not an advisory.
     """
 
     id: str
@@ -118,6 +120,8 @@ class VulnerabilityFinding:
     fixed_version: str | None = None
     remediation_category: VexRemediationCategory | None = None
     justification: VexJustification | None = None
+    description: str | None = None
+    source_url_is_shared: bool = field(default=False, kw_only=True)
 
 
 class VulnerabilitySourceError(RuntimeError):

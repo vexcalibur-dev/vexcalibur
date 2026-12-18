@@ -83,6 +83,7 @@ class RenderInputBudget:
             finding.id,
             finding.source_name,
             finding.source_url,
+            finding.description,
             finding.component_ref,
             finding.purl,
             finding.analysis_detail,

@@ -43,6 +43,24 @@ def test_generation_document_write_writes_utf8_file(tmp_path: Path) -> None:
     assert output_path.read_bytes() == b'{"message":"complete"}\n'
 
 
+def test_generation_document_write_checks_opened_output_before_truncating(tmp_path: Path) -> None:
+    previous = tmp_path / "previous.json"
+    previous.write_bytes(b"previous")
+    output = tmp_path / "output.json"
+    output.symlink_to(previous)
+    with pytest.raises(GenerationDocumentWriteError, match="must not replace"):
+        write_generation_document(
+            _result(), output_path=output, protected_input=previous, write_text_stdout=print
+        )
+    assert previous.read_bytes() == b"previous"
+    output.unlink()
+    output.write_bytes(b"stale" * 20)
+    write_generation_document(
+        _result(), output_path=output, protected_input=previous, write_text_stdout=print
+    )
+    assert output.read_text(encoding="utf-8") == _result().rendered_document
+
+
 def test_generation_document_write_classifies_stdout_failure() -> None:
     failure = OSError("stdout failed")
 

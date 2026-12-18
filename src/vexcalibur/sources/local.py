@@ -61,6 +61,7 @@ class _LocalFindingModel(BaseModel):
     purl: str | None = Field(default=None, min_length=1)
     source_name: str = Field(default=LOCAL_SOURCE_NAME, min_length=1)
     source_url: str = Field(default=LOCAL_SOURCE_URL, min_length=1)
+    description: str | None = Field(default=None, min_length=1, pattern=r"\S")
     modified: datetime | None = None
     analysis_state: VexAnalysisState = VexAnalysisState.IN_TRIAGE
     analysis_detail: str = Field(default=LOCAL_ANALYSIS_DETAIL, min_length=1)
@@ -251,6 +252,8 @@ def _finding_from_model(
         id=model.id,
         source_name=model.source_name,
         source_url=model.source_url,
+        source_url_is_shared=model.source_url.rstrip("/") == LOCAL_SOURCE_URL,
+        description=model.description,
         component_ref=component.ref,
         purl=component.purl.to_string(),
         modified=model.modified,
