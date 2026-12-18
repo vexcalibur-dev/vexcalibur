@@ -1,0 +1,31 @@
+{
+  "decisions": [
+    {
+      "decision_id": "parser",
+      "advisory_id": "EXAMPLE-1",
+      "purl": "pkg:pypi/example",
+      "allow_broad": true,
+      "versions": ["1.0", "1.1"],
+      "analysis_state": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "source": "Parser reachability review"
+    },
+    {
+      "decision_id": "upload",
+      "advisory_id": "EXAMPLE-2",
+      "purl": "pkg:pypi/example",
+      "allow_broad": true,
+      "versions": ["1.0", "1.1"],
+      "analysis_state": "exploitable",
+      "source": "Upload handler review",
+      "expires": "2026-02-01"
+    },
+    {
+      "decision_id": "decoder",
+      "advisory_id": "EXAMPLE-3",
+      "purl": "pkg:pypi/example@1.0",
+      "analysis_state": "false_positive",
+      "source": "Decoder package identity review"
+    }
+  ]
+}

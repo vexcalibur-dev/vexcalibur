@@ -1,7 +1,3 @@
----
-orphan: true
----
-
 # Triage decisions
 
 A triage file records reviews to compare with a new scan. Reconciliation

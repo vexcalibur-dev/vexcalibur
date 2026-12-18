@@ -37,6 +37,7 @@ from vexcalibur.github_sbom import (
     GithubSbomError,
 )
 from vexcalibur.openvex import OpenVexJsonRenderer
+from vexcalibur.reconcile_command import reconcile
 from vexcalibur.render import VexOutputFormat, VexRenderer
 from vexcalibur.sbom import SbomError
 from vexcalibur.source_options import (
@@ -137,6 +138,7 @@ app = typer.Typer(
     help="Generate VEX documents from SBOMs and vulnerability findings.",
     no_args_is_help=True,
 )
+app.command("reconcile")(reconcile)
 console = Console()
 
 

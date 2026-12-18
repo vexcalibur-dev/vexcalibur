@@ -37,12 +37,18 @@ EXPECTED_PUBLIC_EXPORTS = (
     "GithubSbomError",
     "InventorySourceCategory",
     "LocalFindingsError",
+    "MatchOutcome",
     "OpenVexJsonRenderer",
     "OpenVexRenderError",
     "OsvClientError",
     "OsvConfigurationError",
     "OsvResponseError",
+    "ReconciledMatch",
+    "ReconciliationError",
+    "ReconciliationResult",
+    "ReviewedDecision",
     "SbomError",
+    "ScanCoverage",
     "Spdx3JsonRenderer",
     "Spdx3RenderError",
     "VexAnalysisState",
@@ -70,6 +76,7 @@ EXPECTED_PUBLIC_EXPORTS = (
     "load_spdx2_sbom",
     "load_spdx3_sbom",
     "parse_generation_execution_report",
+    "reconcile_matches",
 )
 
 

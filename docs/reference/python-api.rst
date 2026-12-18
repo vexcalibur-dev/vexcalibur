@@ -63,6 +63,30 @@ output extension contract.
 
 .. autofunction:: generate_vex_from_local_findings
 
+Reconcile reviewed matches
+--------------------------
+
+Use :doc:`the two-release example <../how-to/reconcile-releases>` to compare
+advisory IDs and installed package URLs with a local :doc:`triage` file.
+Pass the actual coverage of the input, not just whether any matches exist.
+
+.. autofunction:: reconcile_matches
+
+.. autoclass:: ReconciliationResult
+   :members:
+
+.. autoclass:: ReconciledMatch
+
+.. autoclass:: ReviewedDecision
+
+.. autoclass:: MatchOutcome
+   :members:
+
+.. autoclass:: ScanCoverage
+   :members:
+
+.. autoexception:: ReconciliationError
+
 Report-aware generation
 -----------------------
 

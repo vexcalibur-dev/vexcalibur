@@ -13,6 +13,22 @@ guarantees for 1.x. Human-readable messages are not parsing contracts.
 
 Run `vexcalibur --help` or `vexcalibur COMMAND --help` for help generated from the installed version. Expected input and source errors are printed without a Python traceback. Automation should treat every nonzero status as failure.
 
+## `vexcalibur reconcile`
+
+```text
+vexcalibur reconcile SCAN_FILE --triage FILE [--as-of YYYY-MM-DD] [--format summary|json]
+```
+
+Compare a saved JSON scan with [triage decisions](triage.md) offline.
+The review date defaults to today in UTC. Use `--as-of` for reproducible
+comparisons. The default summary shows counts. JSON also includes the
+decisions, evidence, and outcomes for each pair.
+
+Exit status 0 means reconciliation completed with full scan coverage.
+It does not mean the release is safe. Incomplete coverage produces a
+report and exits 1. Invalid input files or dates exit 1 without a report.
+Command usage errors exit 2. See the [CI example](../how-to/reconcile-releases.md).
+
 ## `vexcalibur query-osv`
 
 Queries an OSV-compatible service for one or more package URLs.
