@@ -1,5 +1,6 @@
 """Command-line entrypoint for Vexcalibur."""
 
+import os
 import sys
 from collections.abc import Sequence
 from contextvars import ContextVar
@@ -37,6 +38,8 @@ from vexcalibur.github_sbom import (
     GithubSbomConfigurationError,
     GithubSbomError,
 )
+from vexcalibur.input_file import BoundedFileReadError, read_bounded_regular_file_with_stat
+from vexcalibur.limits import MAX_GENERATED_DOCUMENT_BYTES
 from vexcalibur.openvex import OpenVexJsonRenderer
 from vexcalibur.reconcile_command import reconcile
 from vexcalibur.render import VexOutputFormat, VexRenderer
@@ -181,6 +184,7 @@ def _remove_failed_generate_report(
         values.get("input_file"),
         values.get("output_file"),
         values.get("findings_file"),
+        values.get("previous"),
         *remaining,
     ]
     protected_paths = tuple(
@@ -391,6 +395,14 @@ def generate(
             help="Optional OpenVEX document author role.",
         ),
     ] = None,
+    document_id: Annotated[
+        str | None,
+        typer.Option("--document-id", help="Set the OpenVEX document IRI."),
+    ] = None,
+    previous: Annotated[
+        Path | None,
+        typer.Option("--previous", help="Revise a previous OpenVEX JSON file."),
+    ] = None,
     csaf_version: Annotated[
         str | None,
         typer.Option(
@@ -533,7 +545,7 @@ def generate(
             output_transaction = GenerationOutputTransaction.prepare(
                 output_path=output_file,
                 report_path=execution_report,
-                protected_paths=(input_file, findings_file),
+                protected_paths=(input_file, findings_file, previous),
                 protected_descriptors=(
                     *_standard_output_descriptor(),
                     *_standard_error_descriptor(),
@@ -558,10 +570,23 @@ def generate(
                 github_repository=github_repo,
                 offline=offline,
             )
+            if output_format is not VexOutputFormat.OPENVEX and (
+                previous is not None or document_id is not None
+            ):
+                raise GenerateSourceOptionError(
+                    "--previous and --document-id require --format openvex"
+                )
+            previous_text = None
+            protected_input = None
+            if previous is not None:
+                previous_text, identity = _read_previous_openvex(previous, output_file)
+                protected_input = (previous, identity)
             renderer = _renderer_from_generate_options(
                 output_format=output_format,
                 author=author,
                 author_role=author_role,
+                document_id=document_id,
+                previous=previous_text,
                 creator=creator,
                 csaf_version=csaf_version,
                 csaf_document_id=csaf_document_id,
@@ -616,6 +641,7 @@ def generate(
                 write_generation_document(
                     generation,
                     output_path=output_file,
+                    protected_input=protected_input,
                     write_text_stdout=lambda text: typer.echo(text, nl=False),
                 )
             else:
@@ -666,11 +692,36 @@ def _record_irreversible_publication(
         _generate_irreversible_publication.set(True)
 
 
+def _read_previous_openvex(path: Path, output_file: Path | None) -> tuple[str, os.stat_result]:
+    if output_file is not None:
+        try:
+            if path.samefile(output_file):
+                raise GenerateSourceOptionError("--output must not replace --previous")
+        except FileNotFoundError:
+            # A new destination has no inode to compare.
+            pass
+        except OSError as exc:
+            raise GenerateSourceOptionError(
+                f"Cannot compare --output and --previous: {exc}"
+            ) from exc
+    try:
+        content, identity = read_bounded_regular_file_with_stat(
+            path, max_bytes=MAX_GENERATED_DOCUMENT_BYTES, description=f"previous OpenVEX {path}"
+        )
+        return content.decode("utf-8"), identity
+    except BoundedFileReadError as exc:
+        raise GenerateSourceOptionError(str(exc)) from exc
+    except UnicodeDecodeError as exc:
+        raise GenerateSourceOptionError("Previous OpenVEX must be UTF-8 JSON") from exc
+
+
 def _renderer_from_generate_options(
     *,
     output_format: VexOutputFormat,
     author: str | None,
     author_role: str | None,
+    document_id: str | None,
+    previous: str | None,
     creator: str | None,
     csaf_version: str | None,
     csaf_document_id: str | None,
@@ -681,6 +732,12 @@ def _renderer_from_generate_options(
     csaf_document_status: CsafDocumentStatus | None,
     output_file: Path | None,
 ) -> VexRenderer | None:
+    if output_format is not VexOutputFormat.OPENVEX and (
+        author is not None or author_role is not None
+    ):
+        msg = "--author and --author-role require --format openvex"
+        raise GenerateSourceOptionError(msg)
+
     csaf_option_values = {
         "--csaf-version": csaf_version,
         "--csaf-document-id": csaf_document_id,
@@ -695,9 +752,6 @@ def _renderer_from_generate_options(
     )
 
     if output_format is VexOutputFormat.CSAF:
-        if author is not None or author_role is not None:
-            msg = "--author and --author-role require --format openvex"
-            raise GenerateSourceOptionError(msg)
         if creator is not None:
             msg = "--creator requires --format spdx3"
             raise GenerateSourceOptionError(msg)
@@ -748,9 +802,6 @@ def _renderer_from_generate_options(
         msg = f"{', '.join(supplied_csaf_options)} require --format csaf"
         raise GenerateSourceOptionError(msg)
     if output_format is VexOutputFormat.SPDX3:
-        if author is not None or author_role is not None:
-            msg = "--author and --author-role require --format openvex"
-            raise GenerateSourceOptionError(msg)
         if creator is None:
             msg = "--creator is required with --format spdx3"
             raise GenerateSourceOptionError(msg)
@@ -762,10 +813,12 @@ def _renderer_from_generate_options(
         if author is None:
             msg = "--author is required with --format openvex"
             raise GenerateSourceOptionError(msg)
-        return OpenVexJsonRenderer(author=author, role=author_role)
-    if author is not None or author_role is not None:
-        msg = "--author and --author-role require --format openvex"
-        raise GenerateSourceOptionError(msg)
+        return OpenVexJsonRenderer(
+            author=author,
+            role=author_role,
+            document_id=document_id,
+            previous=previous,
+        )
     return None
 
 

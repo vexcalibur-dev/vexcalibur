@@ -1070,6 +1070,7 @@ def findings_from_osv_results(
                         id=vulnerability.id,
                         source_name=source_name,
                         source_url=source_url,
+                        source_url_is_shared=True,
                         component_ref=component.ref,
                         purl=result_purl,
                         modified=vulnerability.modified,

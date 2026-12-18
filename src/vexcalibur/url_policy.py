@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Collection
 from dataclasses import dataclass
-from urllib.parse import ParseResult, urlparse
+from urllib.parse import ParseResult, SplitResult, urlparse
 
 
 class BaseUrlValidationError(ValueError):
@@ -56,6 +56,11 @@ def validate_base_url(
         raise BaseUrlValidationError(msg)
 
     return ValidatedBaseUrl(value=normalized, parsed=parsed)
+
+
+def source_url_identity(parts: SplitResult) -> str:
+    """Compare source URLs without host case or trailing path slashes."""
+    return parts._replace(netloc=parts.netloc.lower(), path=parts.path.rstrip("/")).geturl()
 
 
 def reject_url_userinfo(value: str, *, field_name: str) -> None:

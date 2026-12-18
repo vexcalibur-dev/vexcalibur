@@ -41,6 +41,15 @@ def test_invalid_justification(tmp_path: Path, state: str, reason: str) -> None:
         load_local_findings(path, components=())
 
 
+@pytest.mark.parametrize("description", ["", " \n", 3, ["text"]])
+def test_local_description_must_be_nonblank_text(tmp_path: Path, description: object) -> None:
+    path = tmp_path / "findings.json"
+    finding = {"component_ref": "component:django", "id": "test", "description": description}
+    path.write_text(json.dumps({"findings": [finding]}), encoding="utf-8")
+    with pytest.raises(LocalFindingsError, match="description"):
+        load_local_findings(path, components=())
+
+
 def test_load_local_findings_maps_component_ref_to_vex_finding(tmp_path: Path) -> None:
     findings_path = tmp_path / "findings.json"
     findings_path.write_text(

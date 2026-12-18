@@ -115,6 +115,8 @@ The effective component version comes from the PURL when the PURL is versioned. 
 | `id` | `str` | Required | Vulnerability identifier. |
 | `source_name` | `str` | Required | Provider or assessment source name. |
 | `source_url` | `str` | Required | Provider or advisory URL with no username or password. CSAF requires an ASCII RFC 3986 HTTP(S) URI. |
+| `source_url_is_shared` | `bool` | `False` | Set this keyword argument to `True` for a feed or provider URL so OpenVEX won't use it as a vulnerability identifier. |
+| `description` | `str \| None` | `None` | Description of the vulnerability, independent of the product assessment. |
 | `component_ref` | `str` | Required | Reference copied from an input `ComponentIdentity`. |
 | `purl` | `str` | Required | Canonical serialized package URL for that component. This is a string, unlike `ComponentIdentity.purl`. |
 | `modified` | `datetime \| None` | `None` | Source update time. |

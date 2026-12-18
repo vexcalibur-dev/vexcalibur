@@ -1,4 +1,5 @@
 import json
+import os
 import shlex
 from pathlib import Path
 
@@ -1605,6 +1606,197 @@ def test_generate_openvex_matches_golden() -> None:
     assert result.output == (GOLDEN_ROOT / "openvex-vex-all-analysis-states.json").read_text(
         encoding="utf-8"
     )
+
+
+def _revision_args(findings: Path) -> list[str]:
+    return [
+        "generate",
+        str(FIXTURE_ROOT / "cyclonedx-json-simple.json"),
+        "--findings-file",
+        str(findings),
+        "--offline",
+        "--format",
+        "openvex",
+        "--author",
+        "Team",
+    ]
+
+
+@pytest.mark.parametrize(
+    "with_report",
+    [
+        False,
+        pytest.param(
+            True,
+            marks=pytest.mark.skipif(os.name == "nt", reason="Report publication requires POSIX"),
+        ),
+    ],
+)
+def test_openvex_local_revision_workflow(tmp_path: Path, with_report: bool) -> None:
+    path = tmp_path / "findings.json"
+    finding = {"id": "CVE-1", "component_ref": "component:django"}
+    path.write_text(json.dumps({"findings": [finding]}), encoding="utf-8")
+    first = tmp_path / "first.json"
+    second = tmp_path / "second.json"
+    document_id = "https://example.test/security/vex"
+    args = [*_revision_args(path), "--document-id", document_id]
+    initial = runner.invoke(
+        cli.app, [*args, "--timestamp", "2026-01-01T00:00:00Z", "--output", str(first)]
+    )
+    assert initial.exit_code == 0
+    original = json.loads(first.read_bytes())
+    assert original["@id"] == document_id
+    assert original["statements"][0]["vulnerability"] == {"name": "CVE-1"}
+    unchanged = runner.invoke(cli.app, [*args, "--previous", str(first)])
+    assert unchanged.exit_code == 0
+    assert unchanged.stdout == first.read_text(encoding="utf-8")
+
+    finding.update(source_url="https://example.test/1", description="Parser error.")
+    path.write_text(json.dumps({"findings": [finding]}), encoding="utf-8")
+    report = tmp_path / "report.json"
+    updated = runner.invoke(
+        cli.app,
+        [
+            *_revision_args(path),
+            "--previous",
+            str(first),
+            "--timestamp",
+            "2026-01-02T00:00:00Z",
+            "--output",
+            str(second),
+            *(["--execution-report", str(report)] if with_report else []),
+        ],
+    )
+    assert updated.exit_code == 0, updated.output
+    if with_report:
+        assert json.loads(report.read_bytes())["output_format"] == "openvex"
+    revision = json.loads(second.read_bytes())
+    assert revision["@id"] == document_id
+    assert revision["version"] == 2
+    assert revision["timestamp"] == original["timestamp"]
+    assert revision["last_updated"] == "2026-01-02T00:00:00Z"
+    assert revision["statements"][0]["vulnerability"] == {
+        "name": "CVE-1",
+        "@id": finding["source_url"],
+        "description": finding["description"],
+    }
+    repeated = runner.invoke(cli.app, [*args, "--previous", str(second)])
+    assert repeated.exit_code == 0
+    assert repeated.stdout == second.read_text(encoding="utf-8")
+    mismatch = runner.invoke(
+        cli.app, [*_revision_args(path), "--previous", str(second), "--document-id", "urn:test:2"]
+    )
+    assert mismatch.exit_code == 1
+    assert "does not match" in mismatch.stderr
+    assert json.loads(first.read_bytes()) == original
+
+
+def test_revision_protects_the_file_read_after_previous_is_replaced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    previous = tmp_path / "previous.json"
+    output = tmp_path / "output.json"
+    original = (GOLDEN_ROOT / "openvex-vex-all-analysis-states.json").read_bytes()
+    previous.write_bytes(original)
+    execute = cli.GenerateCommandRequest.execute
+
+    def swap_paths(request: cli.GenerateCommandRequest) -> GenerationResult:
+        result = execute(request)
+        previous.rename(output)
+        previous.write_bytes(b"replacement")
+        return result
+
+    monkeypatch.setattr(cli.GenerateCommandRequest, "execute", swap_paths)
+    args = _revision_args(FINDINGS_ROOT / "all-analysis-states.json")
+    result = runner.invoke(cli.app, [*args, "--previous", str(previous), "--output", str(output)])
+    assert result.exit_code == 1
+    assert "must not replace" in result.stderr
+    assert output.read_bytes() == original
+    assert previous.read_bytes() == b"replacement"
+
+
+@pytest.mark.parametrize("target", ["--output", "--execution-report"])
+@pytest.mark.parametrize("alias", ["direct", "symlink", "hardlink"])
+def test_previous_openvex_is_never_a_destination(tmp_path: Path, target: str, alias: str) -> None:
+    previous = tmp_path / "previous.json"
+    contents = (GOLDEN_ROOT / "openvex-vex-all-analysis-states.json").read_bytes()
+    previous.write_bytes(contents)
+    destination = tmp_path / "alias.json"
+    if alias == "direct":
+        destination = previous
+    elif alias == "hardlink":
+        destination.hardlink_to(previous)
+    else:
+        destination.symlink_to(previous)
+    args = [
+        *_revision_args(FINDINGS_ROOT / "all-analysis-states.json"),
+        "--previous",
+        str(previous),
+        target,
+        str(destination),
+    ]
+    for extra in ([], ["--unknown-option"]):
+        result = runner.invoke(cli.app, [*args, *extra])
+        assert result.exit_code == (2 if extra else 1)
+        assert previous.read_bytes() == contents
+        assert destination.read_bytes() == contents
+        assert "Traceback" not in result.output
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        b"\xff",
+        b'{"version":1,"version":2}',
+        b'{"version":NaN}',
+        b'{"version":1e999}',
+        b"[" * 101 + b"]" * 101,
+        b"9" * 1001,
+        b"null",
+        b"{",
+        b'{"private_note":"not-for-logs"}',
+    ],
+)
+def test_previous_openvex_requires_strict_json(tmp_path: Path, payload: bytes) -> None:
+    path = tmp_path / "previous.json"
+    path.write_bytes(payload)
+    args = _revision_args(FINDINGS_ROOT / "all-analysis-states.json")
+    result = runner.invoke(cli.app, [*args, "--previous", str(path)])
+    assert result.exit_code == 1
+    assert "previous openvex" in result.stderr.lower()
+    assert "not-for-logs" not in result.output
+    assert "Traceback" not in result.output
+    assert not result.stdout
+
+
+def test_previous_openvex_requires_bounded_regular_file(tmp_path: Path) -> None:
+    path = tmp_path / "previous.json"
+    args = _revision_args(FINDINGS_ROOT / "all-analysis-states.json")
+    with path.open("wb") as stream:
+        stream.truncate(cli.MAX_GENERATED_DOCUMENT_BYTES + 1)
+    for invalid, message in [(path, "byte limit"), (tmp_path, "regular file")]:
+        result = runner.invoke(cli.app, [*args, "--previous", str(invalid)])
+        assert result.exit_code == 1
+        assert message in result.stderr
+        assert "Traceback" not in result.output
+
+
+@pytest.mark.parametrize("option", ["--previous", "--document-id"])
+@pytest.mark.parametrize("output_format", ["spdx3", "cyclonedx", "csaf"])
+def test_revision_options_are_openvex_only(option: str, output_format: str) -> None:
+    result = runner.invoke(
+        cli.app,
+        [
+            "generate",
+            DOCUMENTED_INPUT_PATHS["sbom.json"],
+            "--format",
+            output_format,
+            option,
+            "unused",
+        ],
+    )
+    assert result.exit_code == 1
+    assert "require --format openvex" in result.stderr
 
 
 def test_documented_openvex_local_example_executes(tmp_path: Path) -> None:

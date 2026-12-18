@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from contextlib import ExitStack, nullcontext, suppress
 from pathlib import Path
@@ -74,6 +75,7 @@ def write_generation_document(
     *,
     output_path: Path | None,
     write_text_stdout: Callable[[str], None],
+    protected_input: tuple[Path, os.stat_result] | None = None,
 ) -> None:
     """Write one generated document without execution-report staging."""
     if output_path is None:
@@ -83,7 +85,19 @@ def write_generation_document(
             raise GenerationDocumentWriteError(None, exc) from exc
         return
     try:
-        output_path.write_text(result.rendered_document, encoding="utf-8")
+        if protected_input is None:
+            output_path.write_text(result.rendered_document, encoding="utf-8")
+            return
+        # Protect both the file read and the current target if the input path changed.
+        path, original = protected_input
+        with output_path.open("a", encoding="utf-8") as stream:
+            destination = os.fstat(stream.fileno())
+            if os.path.samestat(destination, original) or os.path.samestat(
+                destination, path.stat()
+            ):
+                raise OSError("--output must not replace an input file")
+            stream.truncate(0)
+            stream.write(result.rendered_document)
     except OSError as exc:
         raise GenerationDocumentWriteError(output_path, exc) from exc
 
