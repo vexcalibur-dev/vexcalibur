@@ -64,6 +64,84 @@ CI log, or VEX document.
 | Public OSV without consent | `1` | `OSV query failed:` |
 | Invalid URL, HTTP failure, bad response, or pagination failure | `1` | `OSV query failed:` |
 
+(scan-cli)=
+## `vexcalibur scan`
+
+```text
+vexcalibur scan [OPTIONS] [INPUT_FILE]
+```
+
+List package and advisory matches without generating VEX. See
+[Scan an SBOM](../how-to/scan-sbom.md) for offline and CI examples.
+
+### Scan inputs
+
+Choose one {ref}`inventory <generate-inventory>`: a CycloneDX or SPDX file, or
+`--github-repo OWNER/REPO`. GitHub uses the same `--github-api-url`,
+`--github-token-env` and `--gh-auth`/`--no-gh-auth` settings as `generate`.
+Fetching the repository SBOM requires network access even with local
+findings. It doesn't authorize public OSV queries. The GitHub reader
+excludes the repository itself from both the scanned and skipped counts.
+
+Choose one {ref}`finding source <generate-finding-source>`:
+
+- `--findings-file PATH` matches [local findings](local-findings.md) by component reference.
+  Add `--offline` to require a local inventory too.
+- `--osv-url URL` sends package queries to a private mirror. Set
+  `--osv-source-name` and `--osv-source-url` together to override the
+  provenance shown in results.
+- `--allow-public-osv` permits sending package URLs and versions to public OSV.
+  Without consent the public query fails.
+
+### Scan exit status
+
+`--format table` (default) prints coverage, skips and matches to stdout.
+Use `--format json` for automation. Check the exit status before parsing.
+
+| Status | Meaning |
+| --- | --- |
+| 0 | Complete scan. An empty `matches` array means the selected source returned no matches for the scanned packages. |
+| 3 | Incomplete scan. The result includes skipped components even if there are no matches. |
+| 2 | Invalid options, configuration or input, including an inventory with no usable versioned packages. |
+| 1 | Lookup or output failure. |
+
+For 1 and 2, read stderr and discard stdout. A failed lookup isn't a
+negative result. Neither 0 nor 3 tells you how many advisories matched.
+
+### Scan JSON (schema 1)
+
+| Field | Meaning |
+| --- | --- |
+| `schema_version` | Integer `1`. |
+| `scanned_count` | Number of components checked, including those without matches. |
+| `complete` | Boolean. True when no components were skipped. It says nothing about how current or comprehensive the source is. |
+| `skipped` | Array of objects with `reason` (`missing_purl` or `missing_version`) and nullable strings `component_ref`, `name` and `purl`. |
+| `matches` | Array of component and advisory pairs. A shared advisory appears for each matching component. |
+
+Each match identifies the component by `component_ref`, `name`, versioned
+`purl` and installed `version`. The advisory has an `id`, `source_name` and
+`source_url`. These fields are strings. Matches sort by PURL, advisory ID,
+component reference, source name and source URL, in that order.
+
+`aliases`, `severity` and `fixed_versions` are arrays of strings or `null`
+(`unknown` in the table). An empty `fixed_versions` array (`none`) means
+the source explicitly reports no fix. Missing fix data doesn't mean that.
+OSV fixes come from package-specific SEMVER or ECOSYSTEM ranges, not Git
+commit IDs. Check that a fix applies to your release line before upgrading.
+
+### Scan limits
+
+The inventory limit is 10 MiB and 10,000 components. A local findings
+file can contain up to 10,000 findings in 5 MiB. OSV scans fetch
+details for up to 1,000 distinct advisory IDs. Those requests share the
+batch query's {ref}`time and response budgets <cli-resource-limits>`.
+
+Each advisory ID and each detail string can contain up to 1,024 characters.
+Each detail array holds up to 256 strings. Results allow up to 100,000
+matches and 25 MiB of serialized JSON,
+including space for the CLI newline. The table has its own 25 MiB cap.
+Exceeding a limit fails the scan instead of silently truncating it.
+
 ## `vexcalibur generate`
 
 Generates CycloneDX 1.6, OpenVEX 0.2.0, CSAF 2.0, or SPDX 3.0.1 VEX JSON.
@@ -72,6 +150,7 @@ Generates CycloneDX 1.6, OpenVEX 0.2.0, CSAF 2.0, or SPDX 3.0.1 VEX JSON.
 vexcalibur generate [OPTIONS] [INPUT_FILE]
 ```
 
+(generate-inventory)=
 ### Inventory input
 
 Provide exactly one inventory source:
@@ -122,6 +201,7 @@ For VEX about a particular artifact, supply a CycloneDX SBOM generated for that
 artifact. Input validation and a successful execution report do not prove
 that an inventory matches the artifact. See {ref}`Inventory scope <inventory-scope>`.
 
+(generate-finding-source)=
 ### Finding source
 
 Choose one source mode:
@@ -292,6 +372,7 @@ its published report when it can, but a cleanup failure makes either
 destination indeterminate. Treat the operation as failed and inspect both paths
 before reusing the directory.
 
+(cli-resource-limits)=
 ### Resource limits
 
 The CLI uses these fixed client defaults:

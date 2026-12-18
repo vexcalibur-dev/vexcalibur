@@ -39,6 +39,38 @@ The :doc:`Python API how-to <../how-to/use-python-api>` runs against committed
 fixtures, handles documented failures, writes a real CycloneDX VEX document,
 and verifies the result.
 
+.. currentmodule:: vexcalibur.api
+
+Scanning
+--------
+
+Both scan functions return a frozen ``ScanResult``. A partial scan returns
+normally, so check ``result.complete`` before interpreting ``result.matches``.
+The :ref:`scan reference <scan-cli>` describes the fields and limits.
+JSON arrays correspond to tuples in Python and ``null`` to ``None``.
+See :doc:`../how-to/scan-sbom` for examples with local findings.
+
+.. autofunction:: scan_sbom
+
+.. autofunction:: scan_github_sbom
+
+.. autoclass:: ScanResult
+   :members: to_json
+
+.. autoclass:: ScanMatch
+
+.. autoclass:: SkippedComponent
+
+.. autofunction:: parse_scan_result
+
+.. autodata:: SCAN_RESULT_SCHEMA_VERSION
+
+.. autodata:: MAX_SCAN_RESULT_BYTES
+
+.. autoexception:: ScanOutputError
+
+.. autoexception:: ScanResultParseError
+
 Generation
 ----------
 
@@ -50,8 +82,6 @@ Generation functions without a ``_result`` suffix return serialized JSON as
 custom ``VulnerabilitySource``. A source receives immutable component values
 and returns immutable findings. ``VexRenderer`` defines the corresponding
 output extension contract.
-
-.. currentmodule:: vexcalibur.api
 
 .. autofunction:: generate_vex_from_components
 
