@@ -95,6 +95,17 @@ from vexcalibur.reconciliation import (
 from vexcalibur.render import VexRenderer, VexRenderError
 from vexcalibur.sbom import SbomError, load_cyclonedx_sbom
 from vexcalibur.sbom_selection import load_sbom
+from vexcalibur.scan import scan_github_sbom, scan_sbom
+from vexcalibur.scan_result import (
+    MAX_SCAN_RESULT_BYTES,
+    SCAN_RESULT_SCHEMA_VERSION,
+    ScanMatch,
+    ScanOutputError,
+    ScanResult,
+    ScanResultParseError,
+    SkippedComponent,
+    parse_scan_result,
+)
 from vexcalibur.sources.local import LocalFindingsError
 from vexcalibur.sources.osv import (
     DEFAULT_OSV_API_URL as _DEFAULT_OSV_API_URL,
@@ -493,6 +504,8 @@ def generate_vex_from_local_findings_result(
 
 __all__ = [
     "EXECUTION_REPORT_SCHEMA_VERSION",
+    "MAX_SCAN_RESULT_BYTES",
+    "SCAN_RESULT_SCHEMA_VERSION",
     "ComponentIdentity",
     "ComponentVersionError",
     "Csaf20DocumentMetadata",
@@ -529,6 +542,11 @@ __all__ = [
     "ReviewedDecision",
     "SbomError",
     "ScanCoverage",
+    "ScanMatch",
+    "ScanOutputError",
+    "ScanResult",
+    "ScanResultParseError",
+    "SkippedComponent",
     "Spdx3JsonRenderer",
     "Spdx3RenderError",
     "VexAnalysisState",
@@ -556,5 +574,8 @@ __all__ = [
     "load_spdx2_sbom",
     "load_spdx3_sbom",
     "parse_generation_execution_report",
+    "parse_scan_result",
     "reconcile_matches",
+    "scan_github_sbom",
+    "scan_sbom",
 ]

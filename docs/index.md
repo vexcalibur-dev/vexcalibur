@@ -41,9 +41,9 @@ follow [Install Vexcalibur](install.md) first if you haven't:
 - [Use an SPDX 3 SBOM as input](how-to/use-spdx3-sbom-input.md)
 - [Use a private OSV mirror](how-to/use-private-osv-mirror.md)
 
-Three need a source checkout instead, because they run committed example
-scripts or validate against the repository's schema:
+These guides use fixtures, scripts, or schemas from a source checkout:
 
+- [Scan an SBOM for advisory matches](how-to/scan-sbom.md)
 - [Generate VEX from Python](how-to/use-python-api.md)
 - [Review matches after a dependency update](how-to/reconcile-releases.md)
 - [Generate an execution report from Python](how-to/generate-execution-report-from-python.md)
@@ -128,6 +128,7 @@ how-to/use-spdx3-sbom-input
 how-to/use-spdx2-sbom-input
 how-to/use-private-osv-mirror
 how-to/consume-execution-report
+how-to/scan-sbom
 how-to/use-python-api
 how-to/reconcile-releases
 how-to/generate-execution-report-from-python

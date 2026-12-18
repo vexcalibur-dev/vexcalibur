@@ -7,7 +7,6 @@ from datetime import datetime
 from pathlib import Path
 
 import vexcalibur.api as api
-from vexcalibur.domain import VulnerabilitySource
 from vexcalibur.generate import (
     generate_vex_from_local_findings_result,
     generate_vex_from_sbom_result,
@@ -22,11 +21,7 @@ from vexcalibur.source_options import (
     GenerateSourceOptionError,
     GenerateSourceOptions,
 )
-from vexcalibur.sources.local import LocalFindingsSource
-from vexcalibur.sources.osv import (
-    DEFAULT_OSV_API_URL,
-    OsvSource,
-)
+from vexcalibur.sources.osv import DEFAULT_OSV_API_URL
 
 
 @dataclass(frozen=True)
@@ -103,7 +98,7 @@ class GenerateCommandRequest:
         repository = self.github_repository
         if repository is None:
             raise AssertionError("generate request repository validation failed")
-        source = self._source
+        source = self.source_options.source()
         return api.generate_vex_from_github_source_result(
             repository=repository,
             source=source,
@@ -112,17 +107,6 @@ class GenerateCommandRequest:
             github_token_env=self.github_token_env,
             use_gh_auth=self.use_gh_auth,
             renderer=self.renderer,
-        )
-
-    @property
-    def _source(self) -> VulnerabilitySource:
-        if self.source_options.findings_file is not None:
-            return LocalFindingsSource(path=self.source_options.findings_file)
-        return OsvSource(
-            osv_base_url=self._osv_url,
-            allow_public_osv=self.source_options.allow_public_osv,
-            source_name=self.source_options.osv_source_name,
-            source_url=self.source_options.osv_source_url,
         )
 
     @property

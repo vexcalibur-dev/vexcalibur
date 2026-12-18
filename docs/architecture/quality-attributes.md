@@ -15,7 +15,7 @@ test mappings have not yet been assigned.
 
 Never send SBOM content, package URLs, versions, or project inventory to a
 public service without explicit consent. Public vulnerability services fail
-closed. `query-osv` and `generate` require `--allow-public-osv` for
+closed. `query-osv`, `scan` and `generate` require `--allow-public-osv` for
 `https://api.osv.dev`; private OSV-compatible services use `--osv-url`.
 Fetching a GitHub SBOM does not consent to a later public OSV query.
 
