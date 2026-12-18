@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
+import unicodedata
+from collections.abc import Iterable, Iterator
 from io import StringIO
 from typing import Annotated, Literal
 from urllib.parse import urlparse
@@ -32,6 +33,22 @@ class ScanOutputError(ValueError):
     """The scan cannot be represented within the output limits."""
 
 
+def _canonical_purl(text: str) -> PackageURL:
+    parsed = PackageURL.from_string(text)
+    parts = (
+        parsed.namespace,
+        parsed.name,
+        parsed.version,
+        parsed.subpath,
+        *parsed.qualifiers.values(),
+    )
+    if parsed.to_string() != text or any(
+        part is not None and not part.isprintable() for part in parts
+    ):
+        raise ValueError("expected a canonical package URL with printable fields")
+    return parsed
+
+
 class _Record(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -55,10 +72,23 @@ class SkippedComponent(_Record):
         else:
             if not self.purl or not self.component_ref:
                 raise ValueError("missing component identity")
-            parsed = PackageURL.from_string(self.purl)
-            if parsed.version or parsed.to_string() != self.purl:
+            if _canonical_purl(self.purl).version:
                 raise ValueError("expected a canonical unversioned package URL")
         return self
+
+
+def validate_skipped_refs(
+    skipped: Iterable[SkippedComponent], component_refs: Iterable[str]
+) -> None:
+    """Reject repeated coverage identities, allowing anonymous skips."""
+    seen = set(component_refs)
+    for component in skipped:
+        ref = component.component_ref
+        if ref is None:
+            continue
+        if ref in seen:
+            raise ValueError("duplicate component reference in scan coverage")
+        seen.add(ref)
 
 
 class ScanMatch(_Record):
@@ -82,13 +112,15 @@ class ScanMatch(_Record):
 
     @model_validator(mode="after")
     def _check_identity(self) -> ScanMatch:
-        parsed = PackageURL.from_string(self.purl)
-        if parsed.version != self.version or parsed.to_string() != self.purl:
+        if _canonical_purl(self.purl).version != self.version:
             raise ValueError("expected a canonical PURL with the installed version")
-        if any(
-            not value.strip()
-            for value in (self.version, self.component_ref, self.id, self.source_name)
+        if (
+            self.id != self.id.strip()
+            or not self.id.isprintable()
+            or not unicodedata.is_normalized("NFC", self.id)
         ):
+            raise ValueError("expected a trimmed, printable NFC advisory ID")
+        if any(not value.strip() for value in (self.version, self.component_ref, self.source_name)):
             raise ValueError("blank match identity")
         for values in (self.aliases, self.severity, self.fixed_versions):
             if values is not None and (
@@ -141,10 +173,7 @@ class ScanResult(_Record):
             seen.add(key)
         if len(identities) > self.scanned_count:
             raise ValueError("too many matched components")
-        if any(
-            s.reason == "missing_version" and s.component_ref in identities for s in self.skipped
-        ):
-            raise ValueError("skipped component also matched")
+        validate_skipped_refs(self.skipped, identities)
         return self
 
     def to_json(self) -> str:
@@ -193,8 +222,8 @@ def parse_scan_result(serialized: str | bytes) -> ScanResult:
         result = ScanResult.model_validate(raw)
         result.to_json()
         return result
-    except ValueError as exc:
-        raise ScanResultParseError("invalid or unsupported scan result") from exc
+    except ValueError:
+        raise ScanResultParseError("invalid or unsupported scan result") from None
 
 
 def _bounded_output(chunks: Iterator[str]) -> str:

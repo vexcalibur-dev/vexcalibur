@@ -32,11 +32,19 @@ from vexcalibur.scan_result import (
     ScanResult,
     SkippedComponent,
     bounded_matches,
+    validate_skipped_refs,
 )
 from vexcalibur.source_options import GenerateSourceOptionError, resolve_generate_source_options
-from vexcalibur.sources.local import LocalFindingsSource
+from vexcalibur.sources.local import LocalFindingsError, LocalFindingsSource
 from vexcalibur.sources.osv import OsvConfigurationError, OsvSource
 from vexcalibur.sources.osv_details import AdvisoryDetails, scan_osv
+
+
+class NoUsablePackagesError(SbomError):
+    """The inventory has no versioned packages to scan."""
+
+    def __init__(self, skipped_count: int) -> None:
+        super().__init__(f"no usable versioned packages ({skipped_count} skipped)")
 
 
 def scan_sbom(
@@ -71,7 +79,10 @@ def scan_sbom(
         osv_headers=osv_headers,
     )
     skipped: list[SkippedComponent] = []
-    components = load_inventory(input_file, missing_purl=partial(_missing_purl, skipped))
+    try:
+        components = load_inventory(input_file, missing_purl=partial(_missing_purl, skipped))
+    except SbomError:
+        raise SbomError("invalid or unreadable SBOM") from None
     return _scan(components, skipped, source)
 
 
@@ -103,7 +114,6 @@ def scan_github_sbom(
         osv_headers=osv_headers,
     )
     skipped: list[SkippedComponent] = []
-    validate_source_before_inventory_load(source)
     repo = parse_github_repository(repository)
     url = normalize_github_api_url(github_api_url)
     token = resolve_github_token(api_url=url, token_env=github_token_env, allow_gh_cli=use_gh_auth)
@@ -123,6 +133,8 @@ def _source(
     osv_source_url: str | None = None,
     osv_headers: Mapping[str, str] | None = None,
 ) -> LocalFindingsSource | OsvSource:
+    if allow_public_osv is not True and allow_public_osv is not False:
+        raise OsvConfigurationError("allow_public_osv must be a boolean")
     try:
         options = resolve_generate_source_options(
             findings_file=findings_file,
@@ -132,9 +144,11 @@ def _source(
             osv_source_name=osv_source_name,
             osv_source_url=osv_source_url,
         )
-        return options.source(headers=osv_headers)
+        source = options.source(headers=osv_headers)
     except GenerateSourceOptionError as exc:
-        raise OsvConfigurationError(str(exc)) from exc
+        raise OsvConfigurationError(str(exc)) from None
+    validate_source_before_inventory_load(source)
+    return source
 
 
 def _missing_purl(skipped: list[SkippedComponent], ref: object, name: object) -> None:
@@ -147,8 +161,8 @@ def _missing_purl(skipped: list[SkippedComponent], ref: object, name: object) ->
                 reason="missing_purl",
             )
         )
-    except ValidationError as exc:
-        raise SbomError("invalid skipped component") from exc
+    except ValidationError:
+        raise SbomError("invalid skipped component") from None
 
 
 def _scan(
@@ -156,8 +170,11 @@ def _scan(
     skipped: list[SkippedComponent],
     source: LocalFindingsSource | OsvSource,
 ) -> ScanResult:
+    try:
+        validate_skipped_refs(skipped, (component.ref for component in components))
+    except ValueError:
+        raise SbomError("duplicate component reference in inventory") from None
     installed: dict[str, PackageURL] = {}
-    usable: list[ComponentIdentity] = []
     for component in components:
         version = canonical_component_version(version=component.version, purl=component.purl)
         if not version or not version.strip():
@@ -170,16 +187,15 @@ def _scan(
                         reason="missing_version",
                     )
                 )
-            except ValidationError as exc:
-                raise SbomError("invalid unversioned component") from exc
+            except ValidationError:
+                raise SbomError("invalid unversioned component") from None
             continue
         installed[component.ref] = component.purl._replace(version=version)
-        usable.append(component)
-    if not usable:
-        raise SbomError(f"no usable versioned packages ({len(skipped)} skipped)")
+    if not installed:
+        raise NoUsablePackagesError(len(skipped))
 
     matches: dict[tuple[str, str, str, str, str], ScanMatch] = {}
-    for match in bounded_matches(_matches(source, tuple(usable), installed)):
+    for match in bounded_matches(_matches(source, components, installed)):
         key = (match.purl, match.id, match.component_ref, match.source_name, match.source_url)
         if matches.setdefault(key, match) != match:
             raise ScanOutputError("conflicting matches for one component and advisory")
@@ -187,7 +203,7 @@ def _scan(
     result = ScanResult(
         schema_version=SCAN_RESULT_SCHEMA_VERSION,
         complete=not skipped,
-        scanned_count=len(usable),
+        scanned_count=len(installed),
         skipped=tuple(skipped),
         matches=tuple(matches[key] for key in sorted(matches)),
     )
@@ -203,15 +219,20 @@ def _matches(
     names = {component.ref: component.name for component in components}
     findings: Iterator[tuple[VulnerabilityFinding, AdvisoryDetails | None]]
     if isinstance(source, OsvSource):
-        findings = scan_osv(source, components)
+        findings = scan_osv(source, tuple(c for c in components if c.ref in installed))
     else:
-        findings = ((finding, None) for finding in source.findings_for_components(components))
+        # Resolve selectors against the whole inventory, including skipped versions.
+        try:
+            resolved = source.findings_for_components(components)
+        except LocalFindingsError:
+            raise LocalFindingsError("invalid local findings or component selectors") from None
+        findings = ((finding, None) for finding in resolved if finding.component_ref in installed)
     for finding, details in findings:
         ref = finding.component_ref
         try:
             yield _match(finding, names[ref], installed[ref], details)
-        except ValueError as exc:
-            raise ScanOutputError("invalid match identity or advisory details") from exc
+        except ValueError:
+            raise ScanOutputError("invalid match identity or advisory details") from None
 
 
 def _match(

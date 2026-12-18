@@ -136,7 +136,10 @@ class _LocalFindingModel(BaseModel):
             return None
         if value.tzinfo is None:
             return value.replace(tzinfo=timezone.utc)
-        return value.astimezone(timezone.utc)
+        try:
+            return value.astimezone(timezone.utc)
+        except (OverflowError, ValueError):
+            raise ValueError("modified is outside the supported UTC range") from None
 
     @model_validator(mode="after")
     def _require_component_selector(self) -> _LocalFindingModel:
@@ -189,7 +192,7 @@ def _parse_local_findings_document(path: Path) -> _LocalFindingsDocument:
         raw_document = strict_json_loads(raw_content)
     except StrictJsonError as exc:
         msg = _local_json_error_message(path=path, error=exc)
-        raise LocalFindingsError(msg) from exc
+        raise LocalFindingsError(msg) from None
 
     if not isinstance(raw_document, dict):
         msg = f"Local findings {path} must be a JSON object"
@@ -218,10 +221,10 @@ def _validate_local_findings_document(
     try:
         return _LocalFindingsDocument.model_validate(raw_document)
     except ValidationError as exc:
-        error = exc.errors()[0]
+        error = exc.errors(include_input=False, include_context=False)[0]
         location = _format_validation_location(error.get("loc", ()))
         msg = f"Local findings {path} is invalid at {location}: {error['msg']}"
-        raise LocalFindingsError(msg) from exc
+        raise LocalFindingsError(msg) from None
 
 
 def _contains_url_forbidden_characters(value: str) -> bool:

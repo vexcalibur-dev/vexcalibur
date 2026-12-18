@@ -1,6 +1,5 @@
 """Command-line entrypoint for Vexcalibur."""
 
-import json
 import sys
 from collections.abc import Sequence
 from contextvars import ContextVar
@@ -41,7 +40,7 @@ from vexcalibur.github_sbom import (
 from vexcalibur.openvex import OpenVexJsonRenderer
 from vexcalibur.render import VexOutputFormat, VexRenderer
 from vexcalibur.sbom import SbomError
-from vexcalibur.scan import scan_github_sbom, scan_sbom
+from vexcalibur.scan import NoUsablePackagesError, scan_github_sbom, scan_sbom
 from vexcalibur.scan_result import ScanOutputError, scan_table
 from vexcalibur.source_options import (
     GenerateSourceOptionError,
@@ -310,18 +309,30 @@ def scan(
                 osv_source_url=osv_source_url,
             )
         typer.echo(result.to_json() if output_format == "json" else scan_table(result))
-    except (
-        GenerateSourceOptionError,
-        GithubSbomConfigurationError,
-        OsvConfigurationError,
-        SbomError,
-        LocalFindingsError,
-    ) as exc:
-        typer.echo(f"Invalid scan input: {json.dumps(str(exc)[:1024])}", err=True)
-        raise typer.Exit(code=2) from exc
-    except (GithubSbomError, OsvClientError, ScanOutputError, OSError) as exc:
-        typer.echo(f"Scan failed: {json.dumps(str(exc)[:1024])}", err=True)
-        raise typer.Exit(code=1) from exc
+    except (GenerateSourceOptionError, NoUsablePackagesError) as exc:
+        typer.echo(f"Invalid scan input: {exc}", err=True)
+        raise typer.Exit(code=2) from None
+    except GithubSbomConfigurationError:
+        typer.echo("Invalid scan input: check GitHub configuration.", err=True)
+        raise typer.Exit(code=2) from None
+    except OsvConfigurationError:
+        typer.echo(
+            "Invalid scan input: check OSV options. Public OSV requires --allow-public-osv.",
+            err=True,
+        )
+        raise typer.Exit(code=2) from None
+    except LocalFindingsError:
+        typer.echo("Invalid scan input: check the local findings file and selectors.", err=True)
+        raise typer.Exit(code=2) from None
+    except GithubSbomError:
+        typer.echo("Scan failed: could not load the GitHub SBOM.", err=True)
+        raise typer.Exit(code=1) from None
+    except SbomError:
+        typer.echo("Invalid scan input: check the SBOM file and component identities.", err=True)
+        raise typer.Exit(code=2) from None
+    except (OsvClientError, ScanOutputError, OSError):
+        typer.echo("Scan failed: lookup or output failed.", err=True)
+        raise typer.Exit(code=1) from None
     if not result.complete:
         raise typer.Exit(code=3)
 

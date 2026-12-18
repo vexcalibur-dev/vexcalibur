@@ -169,6 +169,64 @@ def test_github_scan_filters_repository_but_counts_other_skips(monkeypatch):
     assert api.parse_scan_result(cli.stdout) == result
 
 
+@pytest.mark.parametrize("ref", ["SPDXRef-Repository", "SPDXRef-project"])
+def test_github_excludes_described_repository_without_purl(monkeypatch, tmp_path, ref):
+    data = json.loads(SBOM.read_bytes())
+    data["packages"].append({"SPDXID": ref, "name": "org/repo"})
+    data["relationships"] = [
+        {
+            "spdxElementId": "SPDXRef-DOCUMENT",
+            "relationshipType": "DESCRIBES",
+            "relatedSpdxElement": ref,
+        }
+    ]
+    monkeypatch.setattr(GithubSbomClient, "_get_sbom_report", lambda self, repo: {"sbom": data})
+    monkeypatch.setattr("vexcalibur.scan.resolve_github_token", lambda **kwargs: None)
+    cli = runner.invoke(
+        app,
+        ["scan", "--github-repo", "org/repo", "--findings-file", str(FINDINGS), "--format", "json"],
+    )
+    assert cli.exit_code == 0
+    result = api.parse_scan_result(cli.stdout)
+    assert result.complete and not result.skipped and result.scanned_count == 2
+    local = api.scan_sbom(input_file=_file(tmp_path, "local.json", data), findings_file=FINDINGS)
+    assert [skip.component_ref for skip in local.skipped] == [ref]
+
+
+def test_local_explicit_refs_resolve_before_skipping_missing_version(tmp_path):
+    path = _inventory(
+        tmp_path,
+        {"bom-ref": "installed", "purl": "pkg:pypi/demo", "version": "1"},
+        {"bom-ref": "skipped", "purl": "pkg:pypi/demo"},
+    )
+    findings = [
+        {"id": "ADV-A", "component_ref": "skipped"},
+        {"id": "ADV-B", "component_ref": "installed"},
+    ]
+    source = _file(tmp_path, "local.json", {"findings": findings})
+    result = api.scan_sbom(input_file=path, findings_file=source)
+    assert [(m.component_ref, m.id) for m in result.matches] == [("installed", "ADV-B")]
+    assert [s.component_ref for s in result.skipped] == ["skipped"]
+
+
+def test_versionless_selector_with_exact_override_keeps_incomplete_coverage(tmp_path):
+    path = _inventory(
+        tmp_path,
+        {"bom-ref": "installed", "purl": "pkg:pypi/demo@1"},
+        {"bom-ref": "skipped", "purl": "pkg:pypi/demo"},
+    )
+    # The broad review covers all versions. The exact review wins for the installed one.
+    findings = [
+        {"id": "ADV", "purl": "pkg:pypi/demo"},
+        {"id": "ADV", "component_ref": "installed", "fixed_version": "2"},
+    ]
+    source = _file(tmp_path, "local.json", {"findings": findings})
+    result = api.scan_sbom(input_file=path, findings_file=source)
+    assert not result.complete and result.scanned_count == 1
+    assert [(s.component_ref, s.reason) for s in result.skipped] == [("skipped", "missing_version")]
+    assert [(m.component_ref, m.fixed_versions) for m in result.matches] == [("installed", ("2",))]
+
+
 def test_mirror_shared_advisory_and_version_fallback(monkeypatch, tmp_path):
     path = _inventory(
         tmp_path,
@@ -272,7 +330,7 @@ def test_terminal_safe_output_and_diagnostics(tmp_path):
         {
             "findings": [
                 {
-                    "id": unsafe,
+                    "id": "ADV-1",
                     "component_ref": "SPDXRef-django",
                     "source_name": unsafe,
                 }
@@ -319,6 +377,17 @@ def test_parser_rejects_schema_and_coverage_errors(change):
     "change",
     [
         {"id": " "},
+        {"id": ""},
+        {"id": " ADV"},
+        {"id": "ADV "},
+        {"id": "ADV\x00X"},
+        {"id": "ADV-e\u0301"},
+        {"id": "A" * 1025},
+        {"purl": "pkg:generic/ns%00x/demo@1", "version": "1"},
+        {"purl": "pkg:generic/de%00mo@1", "version": "1"},
+        {"purl": "pkg:generic/demo@1%002", "version": "1\x002"},
+        {"purl": "pkg:generic/demo@1#x%00y", "version": "1"},
+        {"purl": "pkg:generic/demo@1?k=x%00y", "version": "1"},
         {"version": "9"},
         {"purl": "pkg:pypi/django"},
         {"source_url": "https://secret@example.test"},
@@ -334,6 +403,13 @@ def test_parser_rejects_invalid_matches(change):
     data["matches"][0].update(change)
     with pytest.raises(api.ScanResultParseError):
         api.parse_scan_result(json.dumps(data))
+
+
+def test_parser_accepts_printable_nfc_id_at_limit():
+    data = json.loads(api.scan_sbom(input_file=SBOM, findings_file=FINDINGS).to_json())
+    advisory = "A" * 1023 + "\u00e9"
+    data["matches"][0]["id"] = advisory
+    assert api.parse_scan_result(json.dumps(data)).matches[0].id == advisory
 
 
 def test_parser_rejects_duplicate_keys_and_matches():
@@ -366,6 +442,8 @@ def test_output_and_input_limit_includes_newline(monkeypatch):
         ("missing_version", "pkg:pypi/demo@1", "new"),
         ("missing_version", None, "new"),
         ("missing_version", "pkg:pypi/django", "SPDXRef-django"),
+        ("missing_purl", None, "SPDXRef-django"),
+        ("missing_version", "pkg:generic/de%00mo", "new"),
     ],
 )
 def test_parser_rejects_inconsistent_skips(reason, purl, ref):
@@ -374,6 +452,21 @@ def test_parser_rejects_inconsistent_skips(reason, purl, ref):
     data["skipped"] = [{"reason": reason, "purl": purl, "name": "demo", "component_ref": ref}]
     with pytest.raises(api.ScanResultParseError):
         api.parse_scan_result(json.dumps(data))
+
+
+def test_parser_rejects_duplicate_skip_refs_but_allows_anonymous_skips():
+    data = json.loads(api.scan_sbom(input_file=SBOM, findings_file=FINDINGS).to_json())
+    data["complete"] = False
+    data["skipped"] = [
+        {"reason": "missing_version", "purl": purl, "name": "demo", "component_ref": "same"}
+        for purl in ("pkg:pypi/demo", "pkg:npm/demo")
+    ]
+    with pytest.raises(api.ScanResultParseError):
+        api.parse_scan_result(json.dumps(data))
+    data["skipped"] = [
+        {"reason": "missing_purl", "purl": None, "name": "demo", "component_ref": None}
+    ] * 2
+    assert len(api.parse_scan_result(json.dumps(data)).skipped) == 2
 
 
 @pytest.mark.parametrize("ref", ["SPDXRef-django", "extra"])
