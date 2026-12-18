@@ -136,7 +136,8 @@ file can contain up to 10,000 findings in 5 MiB. OSV scans fetch
 details for up to 1,000 distinct advisory IDs. Those requests share the
 batch query's {ref}`time and response budgets <cli-resource-limits>`.
 
-Each advisory ID and each detail string can contain up to 1,024 characters.
+OSV advisory IDs can contain up to 512 characters. The scan format
+allows up to 1,024 characters per advisory ID or detail string.
 Each detail array holds up to 256 strings. Results allow up to 100,000
 matches and 25 MiB of serialized JSON,
 including space for the CLI newline. The table has its own 25 MiB cap.

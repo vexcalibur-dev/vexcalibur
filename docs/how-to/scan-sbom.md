@@ -53,25 +53,30 @@ grouping results: two components can match the same advisory.
 ## Check JSON in CI
 
 This job requires complete coverage but leaves advisory review to a
-separate step. It overwrites `scan.json` in the working directory.
-Keep that file private because it can identify packages and mirror URLs.
+separate step. It removes the private report on exit because the report
+can identify packages and mirror URLs.
 
 ```bash
 set -eu
+umask 077
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export SCAN_FILE="$work/scan.json"
 uv sync --frozen
 status=0
 uv run --frozen vexcalibur scan tests/fixtures/sbom/spdx2-json-simple.json \
   --offline --findings-file tests/fixtures/findings/spdx2-input-findings.json \
-  --format json >scan.json || status=$?
+  --format json >"$SCAN_FILE" || status=$?
 case "$status" in
   0|3) ;;
   *) exit "$status" ;;
 esac
 uv run --frozen python - <<'PY'
+import os
 from pathlib import Path
 from vexcalibur.api import parse_scan_result
 
-result = parse_scan_result(Path("scan.json").read_bytes())
+result = parse_scan_result(Path(os.environ["SCAN_FILE"]).read_bytes())
 if not result.complete:
     raise SystemExit(f"Incomplete scan: {len(result.skipped)} skipped")
 print(f"Scanned: {result.scanned_count}, matches: {len(result.matches)}")
