@@ -95,6 +95,8 @@ class GenerationFindingSnapshot:
     fixed_version: str | None
     remediation_category: VexRemediationCategory | None
     justification: VexJustification | None
+    description: str | None
+    source_url_is_shared: bool
 
     @classmethod
     def from_finding(cls, finding: VulnerabilityFinding) -> GenerationFindingSnapshot:
@@ -105,6 +107,8 @@ class GenerationFindingSnapshot:
             id=_snapshot_text(finding.id, field="finding id"),
             source_name=_snapshot_text(finding.source_name, field="finding source name"),
             source_url=_snapshot_text(finding.source_url, field="finding source URL"),
+            description=_snapshot_optional_text(finding.description, field="finding description"),
+            source_url_is_shared=bool(finding.source_url_is_shared),
             component_ref=_snapshot_text(finding.component_ref, field="finding component ref"),
             purl=_snapshot_text(finding.purl, field="finding PURL"),
             modified=_snapshot_datetime(finding.modified),
@@ -141,6 +145,8 @@ class GenerationFindingSnapshot:
             id=self.id,
             source_name=self.source_name,
             source_url=self.source_url,
+            description=self.description,
+            source_url_is_shared=self.source_url_is_shared,
             component_ref=self.component_ref,
             purl=self.purl,
             modified=self.modified,

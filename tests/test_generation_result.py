@@ -142,6 +142,8 @@ def test_generation_snapshot_contract_covers_every_domain_field() -> None:
         "fixed_version",
         "remediation_category",
         "justification",
+        "description",
+        "source_url_is_shared",
     )
 
 

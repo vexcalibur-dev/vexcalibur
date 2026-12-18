@@ -17,7 +17,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 from packageurl import PackageURL
 
@@ -530,14 +530,14 @@ def compare_vex_formats(
     cyclonedx: dict[str, Any], openvex: dict[str, Any], csaf: dict[str, Any]
 ) -> set[tuple[str, str, str]]:
     """Require equivalent vulnerability, product, and state assertions in all formats."""
+    sources: dict[tuple[str, str, str], str] = {}
+    baseline = _cyclonedx_assertions(cyclonedx, sources=sources)
     assertions = {
-        "CycloneDX": _cyclonedx_assertions(cyclonedx),
-        "OpenVEX": _openvex_assertions(openvex),
+        "OpenVEX": _openvex_assertions(openvex, sources=sources),
         "CSAF": _csaf_assertions(csaf),
     }
-    if not assertions["CycloneDX"]:
+    if not baseline:
         raise EvidenceError("cross-format fixture must contain at least one assertion")
-    baseline = assertions["CycloneDX"]
     for format_name, candidate in assertions.items():
         if candidate != baseline:
             raise EvidenceError(
@@ -547,7 +547,9 @@ def compare_vex_formats(
     return baseline
 
 
-def _cyclonedx_assertions(document: dict[str, Any]) -> set[tuple[str, str, str]]:
+def _cyclonedx_assertions(
+    document: dict[str, Any], *, sources: dict[tuple[str, str, str], str] | None = None
+) -> set[tuple[str, str, str]]:
     component_by_ref: dict[str, str] = {}
     for component in _dict_items(document.get("components", []), field="CycloneDX components"):
         component_ref = _require_nonempty_string(
@@ -581,18 +583,41 @@ def _cyclonedx_assertions(document: dict[str, Any]) -> set[tuple[str, str, str]]
                 raise EvidenceError(
                     f"CycloneDX affect references unknown component {ref!r}"
                 ) from exc
-            records.append((vulnerability_id, purl, state))
+            record = (vulnerability_id, purl, state)
+            records.append(record)
+            if sources is not None and "source" in vulnerability:
+                source = _require_dict(vulnerability["source"], field="CycloneDX source")
+                if "url" in source:
+                    sources[record] = _require_nonempty_string(
+                        source["url"], field="CycloneDX source URL"
+                    )
     return _unique_assertions(records, format_name="CycloneDX")
 
 
-def _openvex_assertions(document: dict[str, Any]) -> set[tuple[str, str, str]]:
+def _source_url_identity(url: str) -> str:
+    # The evidence checker must run without importing the candidate package.
+    try:
+        parts = urlsplit(url)
+    except ValueError as exc:
+        raise EvidenceError("Invalid CycloneDX source URL") from exc
+    return parts._replace(netloc=parts.netloc.lower(), path=parts.path.rstrip("/")).geturl()
+
+
+def _openvex_assertions(
+    document: dict[str, Any], *, sources: dict[tuple[str, str, str], str] | None = None
+) -> set[tuple[str, str, str]]:
     records: list[tuple[str, str, str]] = []
+    names_by_url: dict[str, set[str]] = {}
+    for (name, _, _), source_url in (sources or {}).items():
+        names_by_url.setdefault(_source_url_identity(source_url), set()).add(name)
     for statement in _dict_items(document.get("statements", []), field="OpenVEX statements"):
         vulnerability = _require_dict(
             statement.get("vulnerability"), field="OpenVEX statement vulnerability"
         )
-        if set(vulnerability) != {"name"}:
+        if set(vulnerability) - {"name", "@id", "description"}:
             raise EvidenceError("OpenVEX vulnerability identity has unexpected fields")
+        if "description" in vulnerability:
+            _require_nonempty_string(vulnerability["description"], field="OpenVEX description")
         vulnerability_id = _require_nonempty_string(
             vulnerability.get("name"), field="OpenVEX vulnerability name"
         )
@@ -615,7 +640,16 @@ def _openvex_assertions(document: dict[str, Any]) -> set[tuple[str, str, str]]:
             product_id = _canonical_purl(product.get("@id"), field="OpenVEX product @id")
             if product_id != purl:
                 raise EvidenceError("OpenVEX product @id differs from its canonical PURL")
-            records.append((vulnerability_id, purl, state))
+            record = (vulnerability_id, purl, state)
+            if "@id" in vulnerability:
+                url = _require_nonempty_string(vulnerability["@id"], field="OpenVEX @id")
+                if (
+                    sources is None
+                    or sources.get(record) != url
+                    or len(names_by_url[_source_url_identity(url)]) != 1
+                ):
+                    raise EvidenceError("OpenVEX vulnerability identity conflicts with its source")
+            records.append(record)
     return _unique_assertions(records, format_name="OpenVEX")
 
 

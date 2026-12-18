@@ -30,6 +30,16 @@ def read_bounded_regular_file(
     FIFOs, devices, sockets, directories, and other non-regular targets are
     rejected after a nonblocking open and before any content is read.
     """
+    content, _ = read_bounded_regular_file_with_stat(
+        path, max_bytes=max_bytes, description=description
+    )
+    return content
+
+
+def read_bounded_regular_file_with_stat(
+    path: Path, *, max_bytes: int, description: str
+) -> tuple[bytes, os.stat_result]:
+    """Return bounded content and the identity of the descriptor it came from."""
     flags = os.O_RDONLY
     flags |= getattr(os, "O_BINARY", 0)
     flags |= getattr(os, "O_CLOEXEC", 0)
@@ -72,6 +82,6 @@ def read_bounded_regular_file(
         if len(content) > max_bytes:
             msg = f"{description} exceeds the {max_bytes} byte limit"
             raise BoundedFileReadError(msg)
-        return bytes(content)
+        return bytes(content), file_status
     finally:
         _close_descriptor(descriptor)

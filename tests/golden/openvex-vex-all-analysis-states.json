@@ -1,6 +1,6 @@
 {
   "@context": "https://openvex.dev/ns/v0.2.0",
-  "@id": "urn:uuid:d70e74c5-5e4d-5d56-80cb-a69f0570445c",
+  "@id": "urn:uuid:f1d1c2a5-2f9b-5cb7-8ed9-d14e0ffb4144",
   "author": "Vexcalibur Test Maintainers",
   "role": "Document producer",
   "statements": [
@@ -16,6 +16,7 @@
       "status": "fixed",
       "status_notes": "Analysis detail: The vulnerable code path was removed.\nSource: Contract Test (https://security.example.test/vulns/CVE-2026-0001)\nOriginal Vexcalibur analysis state: resolved\nConfirmed fixed product version: 1.2\nSource record modified: 2026-01-01T00:00:00Z",
       "vulnerability": {
+        "@id": "https://security.example.test/vulns/CVE-2026-0001",
         "name": "CVE-2026-0001"
       }
     },
@@ -32,6 +33,7 @@
       "status": "affected",
       "status_notes": "Analysis detail: The affected feature is reachable.\nSource: Contract Test (https://security.example.test/vulns/CVE-2026-0002)\nOriginal Vexcalibur analysis state: exploitable\nSource record modified: 2026-01-02T00:00:00Z",
       "vulnerability": {
+        "@id": "https://security.example.test/vulns/CVE-2026-0002",
         "name": "CVE-2026-0002"
       }
     },
@@ -47,6 +49,7 @@
       "status": "under_investigation",
       "status_notes": "Analysis detail: Impact analysis is still underway.\nSource: Contract Test (https://security.example.test/vulns/CVE-2026-0003)\nOriginal Vexcalibur analysis state: in_triage\nSource record modified: 2026-01-03T00:00:00Z",
       "vulnerability": {
+        "@id": "https://security.example.test/vulns/CVE-2026-0003",
         "name": "CVE-2026-0003"
       }
     },
@@ -63,6 +66,7 @@
       "status": "not_affected",
       "status_notes": "Analysis detail: The source matched a package that is not present at runtime.\nSource: Contract Test (https://security.example.test/vulns/CVE-2026-0004)\nOriginal Vexcalibur analysis state: false_positive\nSource record modified: 2026-01-04T00:00:00Z",
       "vulnerability": {
+        "@id": "https://security.example.test/vulns/CVE-2026-0004",
         "name": "CVE-2026-0004"
       }
     },
@@ -79,6 +83,7 @@
       "status": "not_affected",
       "status_notes": "Analysis detail: The deployment does not enable the affected configuration.\nSource: Contract Test (https://security.example.test/vulns/CVE-2026-0005)\nOriginal Vexcalibur analysis state: not_affected\nSource record modified: 2026-01-05T00:00:00Z",
       "vulnerability": {
+        "@id": "https://security.example.test/vulns/CVE-2026-0005",
         "name": "CVE-2026-0005"
       }
     }

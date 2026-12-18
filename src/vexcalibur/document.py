@@ -69,6 +69,8 @@ class VexVulnerability:
     id: str
     source_name: str
     source_url: str
+    description: str | None = None
+    source_url_is_shared: bool = False
 
 
 @dataclass(frozen=True)
@@ -304,6 +306,8 @@ def _assertion_from_finding(
             id=finding.id,
             source_name=finding.source_name,
             source_url=finding.source_url,
+            description=finding.description,
+            source_url_is_shared=finding.source_url_is_shared,
         ),
         product=products_by_ref[finding.component_ref],
         disposition=disposition,
@@ -327,9 +331,7 @@ def _validate_source_url(value: str) -> None:
 
 def _assertion_sort_key(assertion: VexAssertion) -> tuple[str, ...]:
     return (
-        assertion.vulnerability.id,
-        assertion.vulnerability.source_name,
-        assertion.vulnerability.source_url,
+        *_vulnerability_sort_key(assertion.vulnerability),
         assertion.disposition.value,
         assertion.qualifier.value if assertion.qualifier is not None else "",
         assertion.analysis_detail,
@@ -356,5 +358,11 @@ def _product_sort_key(product: VexProduct) -> tuple[str, str]:
     return (product.key, product_purl(product).to_string())
 
 
-def _vulnerability_sort_key(vulnerability: VexVulnerability) -> tuple[str, str, str]:
-    return (vulnerability.id, vulnerability.source_name, vulnerability.source_url)
+def _vulnerability_sort_key(vulnerability: VexVulnerability) -> tuple[str, ...]:
+    return (
+        vulnerability.id,
+        vulnerability.source_name,
+        vulnerability.source_url,
+        vulnerability.description or "",
+        str(vulnerability.source_url_is_shared),
+    )
