@@ -12,7 +12,7 @@ from cyclonedx.model.component import Component
 from defusedxml import ElementTree as DefusedElementTree  # type: ignore[import-untyped]
 from defusedxml.common import DefusedXmlException  # type: ignore[import-untyped]
 
-from vexcalibur.domain import ComponentIdentity, ComponentVersionError
+from vexcalibur.domain import ComponentIdentity, ComponentVersionError, MissingPurlHandler
 from vexcalibur.input_file import BoundedFileReadError, read_bounded_regular_file
 from vexcalibur.json_boundary import JsonFailureKind, StrictJsonError, strict_json_loads
 
@@ -122,11 +122,13 @@ def component_identities_from_cyclonedx_json(
     raw_bom: Any,
     *,
     path: Path,
+    missing_purl: MissingPurlHandler | None = None,
 ) -> tuple[ComponentIdentity, ...]:
     """Extract component identities from decoded CycloneDX JSON."""
     return _component_identities_from_bom(
         _bom_from_raw_json(raw_bom, path=path),
         path=path,
+        missing_purl=missing_purl,
     )
 
 
@@ -134,11 +136,13 @@ def component_identities_from_cyclonedx_xml(
     raw_content: bytes,
     *,
     path: Path,
+    missing_purl: MissingPurlHandler | None = None,
 ) -> tuple[ComponentIdentity, ...]:
     """Extract component identities from CycloneDX XML bytes."""
     return _component_identities_from_bom(
         _parse_cyclonedx_xml(raw_content, path=path),
         path=path,
+        missing_purl=missing_purl,
     )
 
 
@@ -205,8 +209,13 @@ def _component_identities_from_bom(
     bom: Bom,
     *,
     path: Path,
+    missing_purl: MissingPurlHandler | None = None,
 ) -> tuple[ComponentIdentity, ...]:
     components = _component_tree(bom)
+    if missing_purl is not None:
+        for component in components:
+            if component.purl is None:
+                missing_purl(component.bom_ref.value, component.name)
     try:
         identities = tuple(
             _component_identity(component) for component in components if component.purl

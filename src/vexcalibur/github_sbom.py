@@ -14,7 +14,7 @@ from urllib.parse import ParseResult, quote, urlparse
 import httpx
 from packageurl import PackageURL
 
-from vexcalibur.domain import ComponentIdentity
+from vexcalibur.domain import ComponentIdentity, MissingPurlHandler
 from vexcalibur.json_boundary import JsonFailureKind, StrictJsonError, strict_json_loads
 from vexcalibur.sbom import MAX_SBOM_BYTES, SbomError
 from vexcalibur.spdx2_sbom import component_identities_from_spdx2_document
@@ -108,13 +108,16 @@ class GithubSbomClient:
         """GitHub API base URL used by this client."""
         return self._api_url
 
-    def component_identities(self, repository: str) -> tuple[ComponentIdentity, ...]:
+    def component_identities(
+        self, repository: str, *, missing_purl: MissingPurlHandler | None = None
+    ) -> tuple[ComponentIdentity, ...]:
         """Fetch and parse repository Dependency Graph SBOM components."""
         parsed_repository = parse_github_repository(repository)
         response_body = self._get_sbom_report(parsed_repository)
         return component_identities_from_github_spdx_sbom(
             response_body,
             source=parsed_repository.full_name,
+            missing_purl=missing_purl,
         )
 
     def _get_sbom_report(self, repository: GithubRepository) -> dict[str, Any]:
@@ -311,6 +314,7 @@ def component_identities_from_github_spdx_sbom(
     raw_response: Any,
     *,
     source: str,
+    missing_purl: MissingPurlHandler | None = None,
 ) -> tuple[ComponentIdentity, ...]:
     """Extract component identities from GitHub Dependency Graph SPDX JSON."""
     raw_sbom = _github_spdx_sbom_document(raw_response, source=source)
@@ -319,6 +323,7 @@ def component_identities_from_github_spdx_sbom(
         return component_identities_from_spdx2_document(
             raw_sbom,
             source=f"GitHub SBOM {source}",
+            missing_purl=missing_purl,
             skip_package=lambda spdx_id, purl: _is_github_repository_package(
                 spdx_id=spdx_id, purl=purl, repository_spdx_ids=repository_spdx_ids
             ),

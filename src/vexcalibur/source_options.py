@@ -1,7 +1,11 @@
 """Shared validation for generation source options."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+
+from vexcalibur.sources.local import LocalFindingsSource
+from vexcalibur.sources.osv import DEFAULT_OSV_API_URL, OsvSource
 
 
 class GenerateSourceOptionError(Exception):
@@ -18,6 +22,24 @@ class GenerateSourceOptions:
     allow_public_osv: bool
     osv_source_name: str | None = None
     osv_source_url: str | None = None
+
+    def source(
+        self, *, headers: Mapping[str, str] | None = None
+    ) -> LocalFindingsSource | OsvSource:
+        """Build the selected provider without loading inventory or opening a client."""
+        if self.findings_file is not None:
+            if headers is not None:
+                raise GenerateSourceOptionError(
+                    "OSV headers cannot be combined with local findings"
+                )
+            return LocalFindingsSource(path=self.findings_file)
+        return OsvSource(
+            osv_base_url=DEFAULT_OSV_API_URL if self.osv_url is None else self.osv_url,
+            allow_public_osv=self.allow_public_osv,
+            source_name=self.osv_source_name,
+            source_url=self.osv_source_url,
+            headers=headers,
+        )
 
 
 def resolve_generate_source_options(

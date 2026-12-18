@@ -7,7 +7,7 @@ from typing import Any
 
 from packageurl import PackageURL
 
-from vexcalibur.domain import ComponentIdentity, ComponentVersionError
+from vexcalibur.domain import ComponentIdentity, ComponentVersionError, MissingPurlHandler
 from vexcalibur.json_boundary import StrictJsonError, strict_json_loads
 from vexcalibur.sbom import (
     MAX_COMPONENTS,
@@ -51,6 +51,7 @@ def component_identities_from_spdx3_document(
     raw_document: Any,
     *,
     path: Path,
+    missing_purl: MissingPurlHandler | None = None,
 ) -> tuple[ComponentIdentity, ...]:
     """Extract component identities from decoded SPDX 3 JSON-LD."""
     graph = _spdx3_graph(raw_document, path=path)
@@ -72,6 +73,8 @@ def component_identities_from_spdx3_document(
             package, path=path, identifiers_by_id=identifiers_by_id, parsed_urls=parsed_urls
         )
         if identity is None:
+            if missing_purl is not None:
+                missing_purl(package.get("spdxId"), package.get("name"))
             continue
         canonical, purl = identity
         expanded_bytes += len(canonical.encode("utf-8"))

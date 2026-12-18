@@ -13,6 +13,8 @@ import vexcalibur.api as api
 FIXTURES = Path(__file__).parent / "fixtures"
 EXPECTED_PUBLIC_EXPORTS = (
     "EXECUTION_REPORT_SCHEMA_VERSION",
+    "MAX_SCAN_RESULT_BYTES",
+    "SCAN_RESULT_SCHEMA_VERSION",
     "ComponentIdentity",
     "ComponentVersionError",
     "Csaf20DocumentMetadata",
@@ -43,6 +45,11 @@ EXPECTED_PUBLIC_EXPORTS = (
     "OsvConfigurationError",
     "OsvResponseError",
     "SbomError",
+    "ScanMatch",
+    "ScanOutputError",
+    "ScanResult",
+    "ScanResultParseError",
+    "SkippedComponent",
     "Spdx3JsonRenderer",
     "Spdx3RenderError",
     "VexAnalysisState",
@@ -69,6 +76,9 @@ EXPECTED_PUBLIC_EXPORTS = (
     "load_spdx2_sbom",
     "load_spdx3_sbom",
     "parse_generation_execution_report",
+    "parse_scan_result",
+    "scan_github_sbom",
+    "scan_sbom",
 )
 
 

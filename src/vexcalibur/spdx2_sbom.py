@@ -8,7 +8,7 @@ from typing import Any
 
 from packageurl import PackageURL
 
-from vexcalibur.domain import ComponentIdentity, ComponentVersionError
+from vexcalibur.domain import ComponentIdentity, ComponentVersionError, MissingPurlHandler
 from vexcalibur.json_boundary import StrictJsonError, strict_json_loads
 from vexcalibur.sbom import MAX_COMPONENTS, SbomError, _read_sbom_bytes, _sbom_json_error_message
 
@@ -42,6 +42,7 @@ def component_identities_from_spdx2_document(
     *,
     source: str,
     skip_package: Callable[[str | None, PackageURL], bool] | None = None,
+    missing_purl: MissingPurlHandler | None = None,
 ) -> tuple[ComponentIdentity, ...]:
     """Extract inventory, optionally applying a source-specific package filter."""
     if not isinstance(raw_document, dict):
@@ -61,7 +62,9 @@ def component_identities_from_spdx2_document(
         component
         for package in packages
         for component in (
-            _spdx2_package_identity(package, source=source, skip_package=skip_package),
+            _spdx2_package_identity(
+                package, source=source, skip_package=skip_package, missing_purl=missing_purl
+            ),
         )
         if component is not None
     )
@@ -79,6 +82,7 @@ def _spdx2_package_identity(
     *,
     source: str,
     skip_package: Callable[[str | None, PackageURL], bool] | None,
+    missing_purl: MissingPurlHandler | None,
 ) -> ComponentIdentity | None:
     if not isinstance(package, dict):
         msg = f"{source} packages must be objects"
@@ -86,6 +90,8 @@ def _spdx2_package_identity(
 
     purl = _spdx2_package_purl(package, source=source)
     if purl is None:
+        if missing_purl is not None:
+            missing_purl(package.get("SPDXID"), package.get("name"))
         return None
 
     spdx_id = package.get("SPDXID")

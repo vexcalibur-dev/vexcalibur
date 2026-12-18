@@ -1,10 +1,11 @@
 """Command-line entrypoint for Vexcalibur."""
 
+import json
 import sys
 from collections.abc import Sequence
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Annotated, Any, BinaryIO, cast
+from typing import Annotated, Any, BinaryIO, Literal, cast
 
 import typer
 from packageurl import PackageURL
@@ -34,11 +35,14 @@ from vexcalibur.generation_output import (
 )
 from vexcalibur.github_sbom import (
     DEFAULT_GITHUB_API_URL,
+    GithubSbomConfigurationError,
     GithubSbomError,
 )
 from vexcalibur.openvex import OpenVexJsonRenderer
 from vexcalibur.render import VexOutputFormat, VexRenderer
 from vexcalibur.sbom import SbomError
+from vexcalibur.scan import scan_github_sbom, scan_sbom
+from vexcalibur.scan_result import ScanOutputError, scan_table
 from vexcalibur.source_options import (
     GenerateSourceOptionError,
     resolve_generate_source_options,
@@ -244,6 +248,82 @@ def query_osv(
 
         ids = ", ".join(vuln.id for vuln in result.vulnerabilities)
         console.print(f"{result.purl}: {ids}", markup=False, highlight=False)
+
+
+@app.command("scan")
+def scan(
+    input_file: Annotated[Path | None, typer.Argument(help="CycloneDX or SPDX SBOM.")] = None,
+    output_format: Annotated[Literal["table", "json"], typer.Option("--format")] = "table",
+    findings_file: Annotated[
+        Path | None, typer.Option(help="Local findings JSON instead of OSV.")
+    ] = None,
+    offline: Annotated[
+        bool, typer.Option("--offline", help="Require local inventory and findings.")
+    ] = False,
+    osv_url: Annotated[
+        str | None, typer.Option(help="OSV API base URL for a private mirror.")
+    ] = None,
+    osv_source_name: Annotated[str | None, typer.Option(help="Mirror provenance name.")] = None,
+    osv_source_url: Annotated[str | None, typer.Option(help="Mirror provenance URL.")] = None,
+    allow_public_osv: Annotated[
+        bool,
+        typer.Option(
+            "--allow-public-osv", help="Allow sending package URLs and versions to public OSV."
+        ),
+    ] = False,
+    github_repo: Annotated[str | None, typer.Option(help="Fetch the SBOM for OWNER/REPO.")] = None,
+    github_api_url: str = DEFAULT_GITHUB_API_URL,
+    github_token_env: Annotated[
+        str | None, typer.Option(help="GitHub token environment variable.")
+    ] = None,
+    use_gh_auth: Annotated[bool, typer.Option("--gh-auth/--no-gh-auth")] = True,
+) -> None:
+    """List package and advisory matches, not exploitability decisions.
+
+    Exit 0 for complete coverage, 3 for skipped components, 2 for invalid
+    input or options, and 1 for lookup or output failures.
+    """
+    try:
+        GenerateCommandRequest.validate_input_selection(
+            input_file=input_file, github_repository=github_repo, offline=offline
+        )
+        if input_file is not None:
+            result = scan_sbom(
+                input_file=input_file,
+                findings_file=findings_file,
+                offline=offline,
+                osv_base_url=osv_url,
+                allow_public_osv=allow_public_osv,
+                osv_source_name=osv_source_name,
+                osv_source_url=osv_source_url,
+            )
+        else:
+            result = scan_github_sbom(
+                repository=github_repo or "",
+                github_api_url=github_api_url,
+                github_token_env=github_token_env,
+                use_gh_auth=use_gh_auth,
+                findings_file=findings_file,
+                osv_base_url=osv_url,
+                allow_public_osv=allow_public_osv,
+                osv_source_name=osv_source_name,
+                osv_source_url=osv_source_url,
+            )
+        typer.echo(result.to_json() if output_format == "json" else scan_table(result))
+    except (
+        GenerateSourceOptionError,
+        GithubSbomConfigurationError,
+        OsvConfigurationError,
+        SbomError,
+        LocalFindingsError,
+    ) as exc:
+        typer.echo(f"Invalid scan input: {json.dumps(str(exc)[:1024])}", err=True)
+        raise typer.Exit(code=2) from exc
+    except (GithubSbomError, OsvClientError, ScanOutputError, OSError) as exc:
+        typer.echo(f"Scan failed: {json.dumps(str(exc)[:1024])}", err=True)
+        raise typer.Exit(code=1) from exc
+    if not result.complete:
+        raise typer.Exit(code=3)
 
 
 @app.command("generate")
