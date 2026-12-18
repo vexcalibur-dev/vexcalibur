@@ -61,7 +61,7 @@ The following documents supply the detailed contracts this design relies on:
 
 ## Constraints
 
-The tested Python range is 3.10 through 3.14; package metadata admits later
+The tested Python range is 3.11 through 3.14; package metadata admits later
 3.x versions. Select a tested interpreter for any image. The release bundle
 contains constraints derived from the tagged `uv.lock`, including hashes and
 binary-only enforcement. Those constraints can still require network access to

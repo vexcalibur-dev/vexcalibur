@@ -16,7 +16,7 @@ Vexcalibur helps security and release engineers generate Vulnerability Exploitab
 
 ## Install
 
-Vexcalibur supports Python 3.10 through 3.14. With `uv`:
+Vexcalibur supports Python 3.11 through 3.14. With `uv`:
 
 ```bash
 uv tool install vexcalibur

@@ -7,12 +7,8 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
-
-try:
-    import tomllib
-except ModuleNotFoundError:  # pragma: no cover - Python 3.10 compatibility
-    import tomli as tomllib
 
 from tests.release_workflow_helpers import (
     _has_job_ancestor,
@@ -237,7 +233,7 @@ def test_reusable_validation_exposes_exact_byte_and_artifact_bindings() -> None:
 def test_installed_cli_checks_wheel_and_sdist_on_every_supported_python() -> None:
     installed = _job(_validation_text(), "installed-cli")
 
-    assert 'python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]' in installed
+    assert 'python-version: ["3.11", "3.12", "3.13", "3.14"]' in installed
     assert 'distribution: ["wheel", "sdist"]' in installed
     assert "python-version: ${{ matrix.python-version }}" in installed
     assert "VEXCALIBUR_DISTRIBUTION:" in installed
@@ -323,10 +319,7 @@ def test_distribution_metadata_checks_use_one_isolated_locked_wrapper() -> None:
     assert {"include-group": "test"} in pyproject["dependency-groups"]["dev"]
     assert {"include-group": "dist-verify"} in pyproject["dependency-groups"]["test"]
     assert pyproject["tool"]["uv"]["dependency-groups"]["dev"] == {"requires-python": ">=3.14"}
-    assert pyproject["dependency-groups"]["dist-verify"] == [
-        "packaging>=24,<27",
-        "tomli>=2.4.0,<3; python_version < '3.11'",
-    ]
+    assert pyproject["dependency-groups"]["dist-verify"] == ["packaging>=24,<27"]
 
 
 def test_distribution_verifier_dependencies_do_not_enter_runtime_export(
@@ -447,7 +440,7 @@ def test_windows_installs_wheel_and_sdist_with_locked_offline_builds() -> None:
     invocation = _step(windows, "Verify Windows platform contract")
     contract = WINDOWS_PLATFORM_CONTRACT.read_text(encoding="utf-8")
 
-    assert 'python-version: ["3.10", "3.14"]' in windows
+    assert 'python-version: ["3.11", "3.14"]' in windows
     assert "python-version: ${{ matrix.python-version }}" in windows
     assert "fetch-depth: 0" in checkout
     assert "scripts/check-execution-report-windows.ps1" in invocation
@@ -484,7 +477,7 @@ def test_macos_runs_native_lock_and_concurrency_contracts() -> None:
     invocation = _step(macos, "Verify POSIX platform contract")
     contract = POSIX_PLATFORM_CONTRACT.read_text(encoding="utf-8")
 
-    assert 'python-version: ["3.10", "3.14"]' in macos
+    assert 'python-version: ["3.11", "3.14"]' in macos
     assert "scripts/check-execution-report-posix.sh" in invocation
     assert "tests/test_execution_report_destination_locks.py" in contract
     assert "tests/test_generation_output_concurrency.py" in contract
@@ -519,7 +512,7 @@ def test_release_reruns_exact_commit_platform_contracts_before_finalizing() -> N
         checkout = _step(native_job, "Checkout exact release source")
         download = _step(native_job, "Download exact release distributions")
         assert "inputs.require-release-platform-contracts" in native_job
-        assert 'python-version: ["3.10", "3.14"]' in native_job
+        assert 'python-version: ["3.11", "3.14"]' in native_job
         assert "needs: [consent, build]" in native_job
         assert "ref: ${{ inputs.release-sha }}" in checkout
         assert "persist-credentials: false" in checkout
@@ -533,7 +526,7 @@ def test_release_reruns_exact_commit_platform_contracts_before_finalizing() -> N
     assert "scripts/check-execution-report-posix.sh" in macos
 
     for matrix_job in (action_producer, action_verifier):
-        assert 'python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]' in matrix_job
+        assert 'python-version: ["3.11", "3.12", "3.13", "3.14"]' in matrix_job
         assert "inputs.require-release-platform-contracts" in matrix_job
     assert "python-version: ${{ matrix.python-version }}" in action_producer
     assert 'allow-development-package-spec: "true"' in action_producer
@@ -592,7 +585,7 @@ def test_csaf_conformance_covers_wheel_and_sdist_on_boundary_pythons() -> None:
         _validation_text(),
     ):
         csaf = _job(workflow, "csaf-conformance")
-        assert 'python-version: ["3.10", "3.14"]' in csaf
+        assert 'python-version: ["3.11", "3.14"]' in csaf
         assert 'distribution: ["wheel", "sdist"]' in csaf
         assert "python-version: ${{ matrix.python-version }}" in csaf
         assert 'uv python install "${{ matrix.python-version }}"' in _step(

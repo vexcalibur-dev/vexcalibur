@@ -8,7 +8,7 @@ When they differ, follow the local policy. Vexcalibur does not adopt the upstrea
 
 Development tools require Python 3.14 or newer. The checkout's `.python-version`
 selects Python 3.14 for uv. This does not change the supported runtime range:
-Vexcalibur still runs on Python 3.10 through 3.14.
+Vexcalibur still runs on Python 3.11 through 3.14.
 
 | Tool | Project rule |
 | --- | --- |
@@ -49,12 +49,12 @@ make secrets-pr
 ## Test conventions
 
 The `test` dependency group supports every runtime in the CI matrix without
-installing development tools. To check Python 3.10 locally, keep its environment
+installing development tools. To check Python 3.11 locally, keep its environment
 separate from your development environment:
 
 ```bash
-UV_PROJECT_ENVIRONMENT=.venv310 uv sync --frozen --python 3.10 --no-dev --group test
-UV_PROJECT_ENVIRONMENT=.venv310 uv run --frozen --python 3.10 --no-dev --group test pytest -m "not live"
+UV_PROJECT_ENVIRONMENT=.venv311 uv sync --frozen --python 3.11 --no-dev --group test
+UV_PROJECT_ENVIRONMENT=.venv311 uv run --frozen --python 3.11 --no-dev --group test pytest -m "not live"
 ```
 
 uv can download the requested interpreter if it isn't installed. A passing run

@@ -13,7 +13,9 @@ Install these prerequisites:
 
 - Git.
 - GNU Make.
-- Python 3.10 or newer.
+- Python 3.14, the version pinned in `.python-version`. `uv sync --frozen`
+  downloads it if your system lacks it. Vexcalibur itself runs on Python 3.11
+  through 3.14.
 - The `uv`, `actionlint`, and `shellcheck` versions in `.tool-versions`.
 
 The complete `make check` gate also needs the Linux host tools listed in

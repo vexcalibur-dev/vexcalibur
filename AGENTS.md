@@ -18,7 +18,7 @@ The implementation is Python. See the [internal requirements](docs/architecture/
 
 ## Toolchain
 
-- Python 3.14+ for development tools; Python 3.10–3.14 for runtime compatibility
+- Python 3.14+ for development tools; Python 3.11–3.14 for runtime compatibility
 - `uv` with `pyproject.toml` and `uv.lock`
 - Typer, HTTPX, Pydantic, and `cyclonedx-python-lib`
 - Ruff, strict MyPy, Pytest, `actionlint`, `shellcheck`, `pip-audit`, and `detect-secrets`
@@ -41,8 +41,8 @@ uv sync --frozen
 ```
 
 The default `dev` group requires Python 3.14+. To test an older supported
-runtime, use `uv sync --frozen --python 3.10 --no-dev --group test` and
-`uv run --frozen --python 3.10 --no-dev --group test pytest -m "not live"`.
+runtime, use `uv sync --frozen --python 3.11 --no-dev --group test` and
+`uv run --frozen --python 3.11 --no-dev --group test pytest -m "not live"`.
 Use a separate `UV_PROJECT_ENVIRONMENT` for that compatibility environment.
 
 Run the local gate:
