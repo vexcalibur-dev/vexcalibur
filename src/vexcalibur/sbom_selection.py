@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from vexcalibur.domain import ComponentIdentity, MissingPurlHandler
+from vexcalibur.domain import ComponentIdentity
 from vexcalibur.json_boundary import StrictJsonError, strict_json_loads
 from vexcalibur.sbom import (
+    MissingPurlHandler,
     SbomError,
     _looks_like_xml,
     _read_sbom_bytes,

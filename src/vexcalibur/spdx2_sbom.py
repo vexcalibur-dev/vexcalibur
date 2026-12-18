@@ -8,9 +8,15 @@ from typing import Any
 
 from packageurl import PackageURL
 
-from vexcalibur.domain import ComponentIdentity, ComponentVersionError, MissingPurlHandler
+from vexcalibur.domain import ComponentIdentity, ComponentVersionError
 from vexcalibur.json_boundary import StrictJsonError, strict_json_loads
-from vexcalibur.sbom import MAX_COMPONENTS, SbomError, _read_sbom_bytes, _sbom_json_error_message
+from vexcalibur.sbom import (
+    MAX_COMPONENTS,
+    MissingPurlHandler,
+    SbomError,
+    _read_sbom_bytes,
+    _sbom_json_error_message,
+)
 
 SUPPORTED_SPDX2_VERSION = "SPDX-2.3"
 # The GitHub filter checks package type before checking the repository SPDX ID.
