@@ -261,7 +261,7 @@ evidence, but rejects contradictory effective statuses for that pair.
 
 The OpenVEX renderer compares the current statements with a previous
 document supplied by the caller. The previous document belongs to the
-renderer, not the finding source. It supplies [revision history](../reference/openvex-output.md#document-revisions),
+renderer, not the finding source. It supplies [revision history](document-revisions),
 not findings missing from the current assessment.
 
 Source `modified` timestamps describe upstream records. The OpenVEX renderer
