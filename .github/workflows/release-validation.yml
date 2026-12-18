@@ -738,7 +738,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "26.15.0"
+          node-version-file: .tool-versions
           cache: npm
           cache-dependency-path: tests/integration/csaf-validator/package-lock.json
 
@@ -1868,7 +1868,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "26.15.0"
+          node-version-file: .tool-versions
           cache: npm
           cache-dependency-path: tests/integration/csaf-validator/package-lock.json
 

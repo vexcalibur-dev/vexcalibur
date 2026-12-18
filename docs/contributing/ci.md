@@ -23,7 +23,7 @@ The `CI` workflow runs on pull requests and pushes to `main`:
 | Parser properties | Deterministic Hypothesis smoke profile with a five-minute bound |
 | Packaging | Wheel and source distribution, installed `vexcalibur` and `vexy` entry points |
 | OpenVEX | Generated and installed-wheel output through pinned `go-vex` 0.2.8 |
-| CSAF | OASIS schema plus all 42 mandatory tests from pinned `@secvisogram/csaf-validator-lib` 2.0.27 on Node 24; installed wheel and source distribution checks on Python 3.11 and 3.14 |
+| CSAF | OASIS schema plus all 42 mandatory tests from the `@secvisogram/csaf-validator-lib` version pinned in `tests/integration/csaf-validator/package.json`, on the Node.js version in `.tool-versions`; installed wheel and source distribution checks on Python 3.11 and 3.14 |
 | Local evidence | Schema-1 zero-finding and synthetic all-format bundles, generated twice and byte-compared |
 | Documentation | Warning-free Sphinx build, published-schema check, rendered accessibility checks, and executable execution-report examples |
 | Security | `pip-audit`, base-branch-aware secret scanning, and dedicated CodeQL/dependency-review workflows |

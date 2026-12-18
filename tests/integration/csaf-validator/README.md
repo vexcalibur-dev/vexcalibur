@@ -11,13 +11,14 @@ so the expected export count is 43 rather than 44.
 
 ## Pins
 
-- Node.js: `24.14.1`, declared in the repository `.tool-versions`
-- Validator: [`@secvisogram/csaf-validator-lib` 2.0.27](https://github.com/secvisogram/csaf-validator-lib/releases/tag/v2.0.27)
-- Validator release commit: [`db0999f174b69e5857cef1434e1cbdf83a759b69`](https://github.com/secvisogram/csaf-validator-lib/commit/db0999f174b69e5857cef1434e1cbdf83a759b69)
-- npm integrity: `sha512-QqpVNUs42BbgSR4k9cRIvOx33CX8cg5CuY8FpBwBKsimlz5aHL8m6Zc2SZ0mXSinBNqvAYD/pLZR6AjVFV9TwA==`
+- Node.js: the `nodejs` version in the repository `.tool-versions`. The
+  `engines` range in `package.json` names the same major version.
+- Validator: the exact [`@secvisogram/csaf-validator-lib`](https://github.com/secvisogram/csaf-validator-lib)
+  version in `package.json`.
 
-The lockfile pins transitive dependencies. npm lifecycle scripts are disabled
-in `.npmrc` and explicitly disabled by the install command.
+`package-lock.json` records the validator's integrity and pins every transitive
+dependency. npm lifecycle scripts are disabled in `.npmrc` and explicitly
+disabled by the install command.
 
 ## Run the checks
 
@@ -47,9 +48,30 @@ rule.
 
 ## Update the validator
 
-Review validator upgrades as conformance changes, not routine formatting.
-Confirm the upstream release and commit, set an exact version in `package.json`,
-regenerate `package-lock.json` with the pinned Node.js toolchain, and record the
-new integrity value above. Then run all three commands from the previous
-section. If the basic-suite export count changes, compare the exports with the
-applicable OASIS mandatory tests before updating `validate.mjs`.
+Renovate opens pull requests for validator and Node.js updates. It merges a
+validator minor or patch update by itself once the release is 14 days old and
+CI passes. `validate.mjs` fails CI if the basic suite no longer exports 42
+mandatory tests and the strict schema test. Validator major updates and every
+Node.js update wait for review.
+
+Review a validator major update as a conformance change, not routine
+formatting:
+
+1. Confirm that the version in `package.json` matches an upstream
+   [release](https://github.com/secvisogram/csaf-validator-lib/releases), and
+   that its `resolved` URL in `package-lock.json` is on `registry.npmjs.org`.
+2. Run all three commands from the previous section.
+3. If `make csaf-interop` reports an unexpected basic suite, compare the new
+   exports with the applicable OASIS mandatory tests before you change the
+   expected counts in `validate.mjs`.
+
+To update the validator by hand, activate the Node.js version in
+`.tool-versions`, then run this from the repository root with the exact release
+in place of `VERSION`:
+
+```console
+npm --prefix tests/integration/csaf-validator install --save-dev --save-exact --ignore-scripts "@secvisogram/csaf-validator-lib@VERSION"
+```
+
+That command updates `package.json` and `package-lock.json`. Then follow the
+review steps above.
