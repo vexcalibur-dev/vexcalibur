@@ -115,7 +115,7 @@ class ReconciliationResult:
             lines.append("Cannot clear review: scan coverage is not complete.")
         lines.append(f"Observed pairs: {len(self.matches)}")
         lines.append(f"Need review: {self.review_count}")
-        for outcome in MatchOutcome:
+        for outcome in MatchOutcome.__members__.values():
             if outcome is not MatchOutcome.REVIEWED and counts[outcome]:
                 lines.append(f"  {outcome.value}: {counts[outcome]}")
         lines.append(f"Reviewed: {counts[MatchOutcome.REVIEWED]}")

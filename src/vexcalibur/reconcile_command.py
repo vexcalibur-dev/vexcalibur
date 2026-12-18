@@ -20,13 +20,14 @@ class ReconciliationFormat(str, Enum):
 def _review_date(value: str | None) -> date:
     if value is None:
         return datetime.now(timezone.utc).date()
+    message = "--as-of must be a calendar date in YYYY-MM-DD format"
     try:
         day = date.fromisoformat(value)
-        if day.isoformat() == value:
-            return day
     except ValueError:
-        pass
-    raise ReconciliationError("--as-of must be a calendar date in YYYY-MM-DD format")
+        raise ReconciliationError(message) from None
+    if day.isoformat() != value:
+        raise ReconciliationError(message)
+    return day
 
 
 def reconcile(

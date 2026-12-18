@@ -47,6 +47,7 @@ def canonical_purl(value: object) -> PackageURL:
     text = _text(value)
     if len(text) > 65536:
         raise ValueError("package URL exceeds 65536 characters")
+    message = "expected a canonical package URL"
     try:
         purl = PackageURL.from_string(text)
         # Don't let normalization silently discard a version, qualifier or subpath.
@@ -54,8 +55,8 @@ def canonical_purl(value: object) -> PackageURL:
         if purl.to_string() == text and all(part is None or part.isprintable() for part in parts):
             return purl
     except ValueError:
-        pass
-    raise ValueError("expected a canonical package URL")
+        raise ValueError(message) from None
+    raise ValueError(message)
 
 
 class ReviewedDecision(BaseModel):
