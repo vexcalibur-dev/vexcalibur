@@ -8,8 +8,8 @@ into one privileged job.
 ## Pull requests and pushes
 
 Development and security checks use Python 3.14. Runtime and native-platform
-matrices retain their existing Python versions, but install the `test` group
-with the default `dev` group disabled. This keeps development-only dependencies
+matrices use the supported Python versions in the table below, and install the
+`test` group with the default `dev` group disabled. This keeps development-only dependencies
 out of older runtime environments. For local compatibility checks, see the
 [Python style policy](python-style.md).
 
@@ -18,12 +18,12 @@ The `CI` workflow runs on pull requests and pushes to `main`:
 | Area | Checks |
 | --- | --- |
 | Quality | Frozen lock, Ruff formatting and linting, strict MyPy |
-| Tests | Offline suite and 75% aggregate branch coverage on Python 3.10 through 3.14; critical-file coverage on Python 3.14; changed-line coverage on pull requests |
-| Native report behavior | Fail-closed source checks plus installed wheel and source distribution checks on Windows; report transactions and installed wheel and source distribution checks on macOS with Python 3.10 and 3.14 |
+| Tests | Offline suite and 75% aggregate branch coverage on Python 3.11 through 3.14; critical-file coverage on Python 3.14; changed-line coverage on pull requests |
+| Native report behavior | On Windows and macOS, each with Python 3.11 and 3.14: fail-closed source checks plus installed wheel and source distribution checks on Windows; report transactions plus installed wheel and source distribution checks on macOS |
 | Parser properties | Deterministic Hypothesis smoke profile with a five-minute bound |
 | Packaging | Wheel and source distribution, installed `vexcalibur` and `vexy` entry points |
 | OpenVEX | Generated and installed-wheel output through pinned `go-vex` 0.2.8 |
-| CSAF | OASIS schema plus all 42 mandatory tests from pinned `@secvisogram/csaf-validator-lib` 2.0.27 on Node 24; installed wheel and source distribution checks on Python 3.10 and 3.14 |
+| CSAF | OASIS schema plus all 42 mandatory tests from the `@secvisogram/csaf-validator-lib` version pinned in `tests/integration/csaf-validator/package.json`, on the Node.js version in `.tool-versions`; installed wheel and source distribution checks on Python 3.11 and 3.14 |
 | Local evidence | Schema-1 zero-finding and synthetic all-format bundles, generated twice and byte-compared |
 | Documentation | Warning-free Sphinx build, published-schema check, rendered accessibility checks, and executable execution-report examples |
 | Security | `pip-audit`, base-branch-aware secret scanning, and dedicated CodeQL/dependency-review workflows |
@@ -222,7 +222,7 @@ require the caller to consent explicitly to uploading the dependency inventory
 and generated evidence.
 
 The release and recovery workflows also require the release-platform
-contracts. They rerun the exact commit on Windows and macOS with Python 3.10
+contracts. They rerun the exact commit on Windows and macOS with Python 3.11
 and 3.14. The installed CLI matrix runs the exact wheel on every supported
 Python version. A separate companion matrix passes each version to the pinned
 Action and independently verifies the generated VEX and execution report.
