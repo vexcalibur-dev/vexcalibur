@@ -24,6 +24,7 @@ from pydantic import (
 from vexcalibur.domain import (
     ComponentIdentity,
     VexAnalysisState,
+    VexJustification,
     VexRemediationCategory,
     VulnerabilityFinding,
     VulnerabilitySourceError,
@@ -77,6 +78,17 @@ class _LocalFindingModel(BaseModel):
     impact_statement: str | None = Field(default=None, min_length=1)
     fixed_version: str | None = Field(default=None, min_length=1)
     remediation_category: VexRemediationCategory | None = None
+    justification: VexJustification | None = None
+
+    @model_validator(mode="after")
+    def _validate_justification(self) -> _LocalFindingModel:
+        if (
+            self.justification is not None
+            and self.analysis_state is not VexAnalysisState.NOT_AFFECTED
+        ):
+            msg = "justification is only valid for not_affected findings"
+            raise ValueError(msg)
+        return self
 
     @field_validator("purl", mode="before")
     @classmethod
@@ -279,6 +291,7 @@ def _finding_from_model(
         analysis_detail=model.analysis_detail,
         action_statement=model.action_statement,
         impact_statement=model.impact_statement,
+        justification=model.justification,
         fixed_version=model.fixed_version,
         remediation_category=model.remediation_category,
     )

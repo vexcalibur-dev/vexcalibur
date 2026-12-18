@@ -11,6 +11,7 @@ from vexcalibur.document import VexDocument, vex_document_from_findings
 from vexcalibur.domain import (
     ComponentIdentity,
     VexAnalysisState,
+    VexJustification,
     VexRemediationCategory,
     VulnerabilityFinding,
 )
@@ -30,6 +31,39 @@ from vexcalibur.vex import (
 FIXTURE_ROOT = Path(__file__).parent / "fixtures" / "sbom"
 GOLDEN_ROOT = Path(__file__).parent / "golden"
 VALIDATOR = make_schemabased_validator(OutputFormat.JSON, SchemaVersion.V1_6)
+
+
+def test_cyclonedx_justification_groups(caplog: pytest.LogCaptureFixture) -> None:
+    components = load_cyclonedx_json(FIXTURE_ROOT / "cyclonedx-json-simple.json")
+    finding = VulnerabilityFinding(
+        id="CVE-2026-0001",
+        source_name="Review",
+        source_url="https://example.test",
+        component_ref=components[0].ref,
+        purl=components[0].purl.to_string(),
+        modified=None,
+        analysis_state=VexAnalysisState.NOT_AFFECTED,
+        analysis_detail="Existing detail.",
+    )
+    generated = render_cyclonedx_vex_json(
+        components=components,
+        findings=tuple(replace(finding, justification=r) for r in VexJustification),
+    )
+    assert VALIDATOR.validate_str(generated) is None
+    vulns = json.loads(generated)["vulnerabilities"]
+    assert len({v["bom-ref"] for v in vulns}) == 5
+    analyses = [v["analysis"] for v in vulns]
+    assert {a["justification"] for a in analyses if "justification" in a} == {
+        "code_not_present",
+        "code_not_reachable",
+    }
+    for reason in (
+        "component_not_present",
+        "inline_mitigations_already_exist",
+        "vulnerable_code_cannot_be_controlled_by_adversary",
+    ):
+        assert reason in caplog.text
+        assert f"Existing detail.\nJustification: {reason}" in {a["detail"] for a in analyses}
 
 
 def test_render_cyclonedx_vex_json_matches_golden_and_schema() -> None:

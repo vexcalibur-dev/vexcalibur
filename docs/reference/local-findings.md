@@ -14,8 +14,9 @@ The top-level value is an object with one required `findings` array. Unknown fie
       "source_url": "https://security.example.test/vulns/CVE-2026-0001",
       "modified": "2026-01-01T00:00:00Z",
       "analysis_state": "not_affected",
-      "analysis_detail": "The affected feature is disabled in this deployment.",
-      "impact_statement": "The deployment does not enable the affected feature."
+      "justification": "vulnerable_code_not_in_execute_path",
+      "analysis_detail": "No request handler calls the affected parser.",
+      "impact_statement": "Requests cannot reach the vulnerable code."
     }
   ]
 }
@@ -40,7 +41,8 @@ The top-level value is an object with one required `findings` array. Unknown fie
 | `analysis_state` | No | `in_triage` | One of the states listed below. |
 | `analysis_detail` | No | `Provided by local findings file; manual exploitability analysis required.` | Non-empty human-readable analysis. |
 | `action_statement` | No | Omitted | Non-empty remediation or mitigation text. OpenVEX, CSAF, and SPDX 3 require it for `exploitable` and reject it for other states. |
-| `impact_statement` | No | Omitted | Non-empty impact text. OpenVEX, CSAF, and SPDX 3 require it for `false_positive` and `not_affected`. They reject the field for other states. |
+| `impact_statement` | No | Omitted | Non-empty impact text. OpenVEX, CSAF, and SPDX 3 require it for `false_positive`, accept it for `not_affected`, and reject it for other states. |
+| `justification` | No | Omitted | One of the [justifications](justifications) below. Only valid for `not_affected`. |
 | `fixed_version` | No | Omitted | Non-empty version text. OpenVEX, CSAF, and SPDX 3 require it for `resolved` and reject it for other states. It must match the emitted product package URL version. |
 | `remediation_category` | No | Omitted | One of the remediation categories listed below. CSAF requires it for `exploitable`; SPDX 3 accepts it only there. Both reject it for other states. |
 
@@ -59,7 +61,7 @@ remediation and will not infer one from `action_statement` or
 
 OpenVEX and SPDX 3 reject nonidentical assertions for the same vulnerability
 ID and emitted product package URL. Differences in source, state, analysis
-detail, action statement, impact statement, fixed version, or modification
+detail, action statement, impact statement, justification, fixed version, or modification
 time make assertions nonidentical for both; SPDX 3 also distinguishes
 remediation categories. CSAF groups provenance and evidence when the
 effective product status agrees, including multiple action or impact objects,
@@ -80,6 +82,29 @@ CSAF maps `false_positive` and `not_affected` to the same
 `known_not_affected` product status. It preserves the original state in notes
 so consumers can see the lossy mapping. Read the [CSAF output
 contract](csaf-output.md) for all state and evidence mappings.
+
+(justifications)=
+## Justifications
+
+For `not_affected`, OpenVEX, CSAF, and SPDX 3 require `justification`,
+`impact_statement`, or both. CycloneDX requires neither. A reason written
+in `analysis_detail` stays prose, even if it matches a value below.
+
+All formats reject unknown reasons and reasons on any other state,
+including `false_positive`. Set `analysis_state` explicitly because it
+defaults to `in_triage`.
+
+| `justification` | CycloneDX 1.6 `analysis.justification` |
+| --- | --- |
+| `component_not_present` | No mapping |
+| `vulnerable_code_not_present` | `code_not_present` |
+| `vulnerable_code_not_in_execute_path` | `code_not_reachable` |
+| `vulnerable_code_cannot_be_controlled_by_adversary` | No mapping |
+| `inline_mitigations_already_exist` | No mapping |
+
+When there is no mapping, Vexcalibur logs a warning, omits
+`analysis.justification`, and appends a line to `analysis.detail`.
+For example, the line for the first value is `Justification: component_not_present`.
 
 ## Component matching
 

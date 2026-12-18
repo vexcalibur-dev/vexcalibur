@@ -119,7 +119,7 @@ notes and never becomes a CSAF document release, revision, or generator date.
 | `exploitable` | `known_affected` | `action_statement` and `remediation_category` | Product ID in `known_affected`; product-scoped remediation |
 | `in_triage` | `under_investigation` | None | Product ID in `under_investigation` |
 | `false_positive` | `known_not_affected` | `impact_statement` | Product ID in `known_not_affected`; product-scoped impact threat; original state in notes |
-| `not_affected` | `known_not_affected` | `impact_statement` | Product ID in `known_not_affected`; product-scoped impact threat |
+| `not_affected` | `known_not_affected` | `justification`, `impact_statement`, or both | Product ID in `known_not_affected`; flag, impact threat, or both |
 
 The `false_positive` mapping is lossy because CSAF 2.0 has no separate status
 for it. Keeping the original state and product IDs in notes lets a consumer see
@@ -130,8 +130,16 @@ remediation category as `category`, and all covered products in `product_ids`.
 Accepted categories are `mitigation`, `no_fix_planned`, `none_available`,
 `vendor_fix`, and `workaround`.
 
-An unaffected impact uses the supplied impact statement as a `threat` with
-category `impact` and its covered products in `product_ids`.
+Each distinct [justification](justifications) becomes a
+flag in the vulnerability's `flags` array. Its `label` is the original value,
+and `product_ids` lists the products that share that reason.
+
+An `impact_statement` produces a threat with category `impact` and the
+covered products in `product_ids`. If you supply both fields, CSAF includes
+both the flag and the threat.
+
+For one vulnerability and canonical product PURL, repeated justifications
+produce one flag. Different justifications for that pair are an error.
 
 Vexcalibur groups identical action or impact evidence across products. It does
 not infer a category, action, impact, or machine-readable status from prose.
@@ -179,8 +187,8 @@ mutable upstream branch.
 
 The strict suite catches conditions that the official schema alone accepts,
 including unknown properties, contradictory product statuses, an affected
-product without a scoped remediation, and an unaffected product without a
-scoped impact threat.
+product without a scoped remediation, and an unaffected product with
+neither a flag nor an impact threat covering that product.
 
 The Node validator is a test dependency, not a Python runtime dependency.
 Vexcalibur enforces its renderer contract before serialization, while the two
@@ -195,7 +203,9 @@ Rendering stops with a format error when:
 - a finding list is empty.
 - a finding references an unknown component or mismatched package URL.
 - an emitted product lacks a precise version.
-- a required action, impact, category, or fixed version is missing.
+- a required action, category, or fixed version is missing.
+- a `not_affected` finding has neither `justification` nor `impact_statement`.
+- a `false_positive` finding lacks `impact_statement`.
 - an evidence field appears on a state where it is not valid.
 - a fixed version differs from the emitted product version.
 - one vulnerability and product have contradictory effective statuses.

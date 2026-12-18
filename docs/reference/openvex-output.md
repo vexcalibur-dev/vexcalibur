@@ -31,9 +31,12 @@ Vexcalibur findings use a provider-neutral state model based on CycloneDX. OpenV
 | `exploitable` | `affected` | Explicit `action_statement` | The OpenVEX status is broader. The original state remains in `status_notes`. |
 | `in_triage` | `under_investigation` | None | Direct. |
 | `false_positive` | `not_affected` | Explicit `impact_statement` | Lossy. OpenVEX has no false-positive status. The original state remains in `status_notes`. |
-| `not_affected` | `not_affected` | Explicit `impact_statement` | Direct status mapping. |
+| `not_affected` | `not_affected` | `justification`, `impact_statement`, or both | Direct status mapping. |
 
-Vexcalibur does not infer an OpenVEX justification from prose. The OpenVEX justification catalog has narrower meanings than the domain state names.
+Vexcalibur copies the [justification](justifications) to
+the statement's `justification` field unchanged. If you supply both fields,
+the statement includes both. A reason in `analysis_detail` appears only in
+`status_notes`.
 
 Each explicit evidence field is valid only for its listed states. Vexcalibur does not turn `analysis_detail` into an action or impact statement.
 
@@ -47,6 +50,7 @@ One statement represents findings that share these values:
 - analysis detail.
 - action statement.
 - impact statement.
+- justification.
 - fixed version.
 - source modification time.
 
@@ -85,7 +89,9 @@ Rendering stops with `VexRenderError` when:
 - an emitted product package URL has no version.
 - required finding text is empty.
 - an `exploitable` finding lacks `action_statement`, or another state supplies it.
-- a `false_positive` or `not_affected` finding lacks `impact_statement`, or another state supplies it.
+- a `not_affected` finding has neither `justification` nor `impact_statement`.
+- a `false_positive` finding lacks `impact_statement`.
+- another state supplies either field, or `false_positive` supplies `justification`.
 - a `resolved` finding lacks `fixed_version`, or another state supplies it.
 - `fixed_version` differs from the version in the emitted product package URL.
 - the same vulnerability and product have nonidentical assertions.

@@ -23,6 +23,7 @@ from vexcalibur.document import VexDocument, vex_document_from_findings
 from vexcalibur.domain import (
     ComponentIdentity,
     VexAnalysisState,
+    VexJustification,
     VexRemediationCategory,
     VulnerabilityFinding,
 )
@@ -141,7 +142,6 @@ def test_render_csaf_matches_all_states_golden_and_official_schema() -> None:
             "summary": "Initial version.",
         }
     ]
-
     vulnerabilities = document["vulnerabilities"]
     assert [vulnerability["cve"] for vulnerability in vulnerabilities] == [
         "CVE-2026-0001",
@@ -702,6 +702,38 @@ def test_csaf_rejects_invalid_finding_text(
 ) -> None:
     with pytest.raises(CsafRenderError, match=field_name):
         _render(finding)
+
+
+@pytest.mark.parametrize("reason", list(VexJustification))
+def test_csaf_justification_flags(reason: VexJustification) -> None:
+    finding = replace(_finding(state=VexAnalysisState.NOT_AFFECTED), justification=reason)
+    for impact in (None, "Feature disabled."):
+        document = _validate(_render(replace(finding, impact_statement=impact)))
+        vuln = document["vulnerabilities"][0]
+        assert vuln["flags"] == [
+            {"label": reason.value, "product_ids": vuln["product_status"]["known_not_affected"]}
+        ]
+        assert ("threats" in vuln) == (impact is not None)
+
+
+def test_csaf_rejects_invalid_python_justifications() -> None:
+    with pytest.raises(CsafRenderError, match="unsupported justification"):
+        _render(replace(_finding(state=VexAnalysisState.NOT_AFFECTED), justification="unknown"))
+    with pytest.raises(CsafRenderError, match="only valid for not_affected"):
+        _render(replace(_finding(), justification=VexJustification.COMPONENT_NOT_PRESENT))
+
+
+def test_csaf_requires_one_flag_per_vulnerability_and_product() -> None:
+    finding = replace(
+        _finding(state=VexAnalysisState.NOT_AFFECTED),
+        justification=VexJustification.VULNERABLE_CODE_NOT_PRESENT,
+    )
+    other = replace(finding, analysis_detail="Separate review.")
+    document = _validate(_render(finding, other))
+    assert len(document["vulnerabilities"][0]["flags"]) == 1
+
+    with pytest.raises(CsafRenderError, match="conflicting justifications"):
+        _render(finding, replace(other, justification=VexJustification.COMPONENT_NOT_PRESENT))
 
 
 def test_csaf_rejects_conflicting_statuses_for_one_vulnerability_and_product() -> None:

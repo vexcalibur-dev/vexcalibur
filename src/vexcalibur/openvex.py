@@ -45,6 +45,7 @@ class _OpenVexGroupKey:
     analysis_detail: str
     action_statement: str
     impact_statement: str
+    justification: str
     fixed_version: str
     modified: str
 
@@ -210,13 +211,16 @@ def _statement(
         "vulnerability": {"name": group_key.vulnerability_id},
     }
     if state in {VexAnalysisState.FALSE_POSITIVE, VexAnalysisState.NOT_AFFECTED}:
-        if impact_statement is None:
+        if impact_statement is None and not group_key.justification:
             msg = (
                 f"OpenVEX not_affected statement {group_key.vulnerability_id!r} requires "
                 "an impact_statement that explains why the product is not affected"
             )
             raise OpenVexRenderError(msg)
-        statement["impact_statement"] = impact_statement
+        if impact_statement is not None:
+            statement["impact_statement"] = impact_statement
+        if group_key.justification:
+            statement["justification"] = group_key.justification
     elif state is VexAnalysisState.EXPLOITABLE:
         if action_statement is None:
             msg = (
@@ -248,6 +252,7 @@ def _assertion_group_key(assertion: VexAssertion) -> _OpenVexGroupKey:
         analysis_detail=assertion.analysis_detail,
         action_statement=assertion.action_statement or "",
         impact_statement=assertion.impact_statement or "",
+        justification=assertion.justification.value if assertion.justification else "",
         fixed_version=assertion.fixed_version or "",
         modified=(
             _format_timestamp(assertion.source_record_modified_at)
@@ -313,7 +318,7 @@ def _validate_assertions(assertions: tuple[VexAssertion, ...]) -> None:
             VexAnalysisState.FALSE_POSITIVE,
             VexAnalysisState.NOT_AFFECTED,
         }:
-            if assertion.impact_statement is None:
+            if assertion.impact_statement is None and assertion.justification is None:
                 msg = "OpenVEX false_positive and not_affected findings require an impact_statement"
                 raise OpenVexRenderError(msg)
         elif assertion.impact_statement is not None:
