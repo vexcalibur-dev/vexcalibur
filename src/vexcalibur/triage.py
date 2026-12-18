@@ -117,7 +117,7 @@ def load_decisions(path: Path) -> tuple[ReviewedDecision, ...]:
         )
         document = strict_json_loads(content)
     except ValueError as exc:
-        raise ReconciliationError(str(exc)) from exc
+        raise ReconciliationError(str(exc)) from None
     if not isinstance(document, dict) or document.keys() != {"decisions"}:
         raise ReconciliationError("expected a JSON object containing only decisions")
     rows = document["decisions"]
@@ -133,7 +133,7 @@ def load_decisions(path: Path) -> tuple[ReviewedDecision, ...]:
         except ValidationError as exc:
             error = exc.errors(include_input=False)[0]
             location = ".".join(str(part) for part in ("decisions", index, *error["loc"]))
-            raise ReconciliationError(f"Invalid {location}: {error['msg']}") from exc
+            raise ReconciliationError(f"Invalid {location}: {error['type']}") from None
         if decision.decision_id in decisions:
             raise ReconciliationError(f"Duplicate decision_id at decisions.{index}")
         decisions[decision.decision_id] = decision

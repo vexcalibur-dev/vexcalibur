@@ -28,9 +28,12 @@ Save the JSON output from `vexcalibur scan` as `scan.json`. Use the
 `triage.json`. To start with no decisions, use `{"decisions": []}`.
 
 ```sh
-vexcalibur reconcile scan.json --triage triage.json --format json > review.json || exit 1
-jq -e '.coverage == "complete" and .needs_review == false' review.json >/dev/null || exit 2
-jq -e '(.reviewed_by_state.exploitable // 0) == 0' review.json >/dev/null || exit 3
+umask 077
+report=$(mktemp) || exit 1
+trap 'rm -f -- "$report"' EXIT
+vexcalibur reconcile scan.json --triage triage.json --format json >"$report" || exit 1
+jq -e '.coverage == "complete" and .needs_review == false' "$report" >/dev/null || exit 2
+jq -e '(.reviewed_by_state.exploitable // 0) == 0' "$report" >/dev/null || exit 3
 ```
 
 This example uses `jq` and assigns separate exit codes to operational

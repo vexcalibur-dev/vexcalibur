@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import traceback
 from datetime import date, datetime
 from pathlib import Path
 
@@ -243,6 +244,14 @@ def test_explicit_context(tmp_path: Path, coverage, day) -> None:
 def test_invalid_decision_rejected_even_without_pairs(tmp_path: Path, row) -> None:
     with pytest.raises(ReconciliationError, match=r"decisions\.0"):
         _compare(_write(tmp_path / "reviews", row))
+
+
+def test_invalid_decision_keeps_values_out_of_tracebacks(tmp_path: Path) -> None:
+    private = "internal-review-123"
+    path = _write(tmp_path / "triage.json", {**EXACT, "expires": private})
+    with pytest.raises(ReconciliationError, match=r"decisions\.0\.expires") as error:
+        _compare(path, PAIR)
+    assert private not in "".join(traceback.format_exception(error.value))
 
 
 @pytest.mark.parametrize(
