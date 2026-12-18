@@ -1754,7 +1754,7 @@ def test_previous_openvex_is_never_a_destination(tmp_path: Path, target: str, al
         b"9" * 1001,
         b"null",
         b"{",
-        b'{"secret":"not-for-logs"}',
+        b'{"private_note":"not-for-logs"}',
     ],
 )
 def test_previous_openvex_requires_strict_json(tmp_path: Path, payload: bytes) -> None:
