@@ -14,6 +14,10 @@ from packageurl import PackageURL
 from packaging.utils import canonicalize_name
 from univers import versions as v
 
+FIXTURE_DIGEST = bytes.fromhex(
+    "11cc848c6b14af6923b2f0925af7284bba3b0f44ca0022b7006e63982e1904e9"  # pragma: allowlist secret
+)
+
 
 def check_ordering():
     for cls, versions in [
@@ -55,10 +59,7 @@ def build(path):
 
 def prepare(path):
     archive = Path("db/osv-scalibr/PyPI/all.zip")
-    if (
-        hashlib.sha256(archive.read_bytes()).hexdigest()
-        != "11cc848c6b14af6923b2f0925af7284bba3b0f44ca0022b7006e63982e1904e9"
-    ):
+    if hashlib.sha256(archive.read_bytes()).digest() != FIXTURE_DIGEST:
         raise ValueError("expected the synthetic fixture archive")
     with ZipFile(archive) as source, closing(sqlite3.connect(path)) as db:
         db.execute("CREATE TABLE records (name TEXT, advisory TEXT)")
