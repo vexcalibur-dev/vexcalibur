@@ -20,10 +20,12 @@ Read the [release-evidence reference](../../architecture/release-evidence.md)
 for its assets and verification rules. Planning receipts don't replace those
 checks or certify the contents of a future container image.
 
+- [Python version comparison and optional SQLite index](2026-12-18-univers.md)
 - [Offline OSV-Scanner comparison](2026-12-18-offline-osv.md)
 
 ```{toctree}
 :hidden:
 
+2026-12-18-univers
 2026-12-18-offline-osv
 ```

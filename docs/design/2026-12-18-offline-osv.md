@@ -2,8 +2,8 @@
 
 > **Summary:** Can a disconnected runner discover advisory matches without
 > sending its inventory anywhere? OSV-Scanner found matches offline but
-> didn't reliably distinguish partial coverage. Compare library-level
-> matching before choosing a runtime dependency.
+> didn't reliably distinguish partial coverage. The leading option is an
+> optional Python provider with a locally built index.
 
 ## Record
 
@@ -58,6 +58,13 @@ doesn't establish how to account for every package in a mixed inventory.
 
 ## Proposed snapshot lifecycle
 
+Don't ship a database or create one during installation, startup,
+online lookups or local findings processing. Only an explicit import
+would create the optional SQLite index. Open it read-only for scans.
+If it's absent, explain how to import a snapshot and stop without
+creating a file or contacting a service. Deleting the index should
+leave all other workflows available.
+
 1. An operator chooses the ecosystems on a connected machine and obtains
    [OSV exports](https://google.github.io/osv.dev/data/) independently of
    the SBOM. Start with per-ecosystem archives. Treat a full export as a
@@ -88,8 +95,13 @@ the provider can't account for every requested package.
 The [disconnected scanner experiment](../planning/evidence/2026-12-18-offline-osv.md)
 found that a missing database could go unreported in JSON when another
 ecosystem had matches. Don't infer coverage from a process exit code or
-parse human diagnostics to reconstruct it. Compare a library that exposes
-per-package results with an adapter that checks coverage independently.
+parse human diagnostics to reconstruct it.
+
+The [Python comparison](../planning/evidence/2026-12-18-univers.md)
+preserved component references and reported coverage gaps alongside
+matches. Prototype an optional provider with `univers` for ordering and
+Vexcalibur responsible for package identity, OSV event semantics and
+coverage. Load SQLite and the extra libraries only for this provider.
 
 Publish a matrix of tested ecosystems and range types before choosing
 a matcher. Once a provider exists, repeat the tests through the CLI and
@@ -116,8 +128,9 @@ supported Python API and compare results, coverage and failures.
 - Can the operator verify the timestamp of each export? Check the source
   metadata and how the trusted manifest binds those dates to the digests.
   If freshness can't be established, don't activate the snapshot.
-- Can a library expose unsupported ranges and preserve component identity?
-  Repeat the fixture comparison before writing version comparison code.
+- Which ecosystems can the first provider support? Test real-world
+  version syntax, multiple intervals, explicit version lists and alias
+  handling before claiming support beyond the synthetic fixtures.
 - Is an optional executable acceptable on all supported platforms?
   Measure installation size, peak memory and scan time on representative
   exports before the maintainer chooses a distribution method.
@@ -131,3 +144,7 @@ supported Python API and compare results, coverage and failures.
 2026-12-18: The first comparison ruled out using scanner output alone
 as evidence of coverage. No runtime dependency, snapshot format or
 public interface has been selected.
+
+2026-12-18: The second comparison demonstrated read-only operation and
+per-component coverage with a fixture-only Python adapter. The optional
+provider remains a proposal.
