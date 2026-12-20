@@ -43,6 +43,11 @@ MAX_ARCHIVE_UNCOMPRESSED_BYTES = 128 * 1024 * 1024
 MAX_WHEEL_CENTRAL_DIRECTORY_BYTES = 8 * 1024 * 1024
 MAX_METADATA_BYTES = 1024 * 1024
 MAX_REQUIRED_SDIST_FILE_BYTES = 1024 * 1024
+_DATABASE_SUFFIXES = tuple(
+    extension + sidecar
+    for extension in (".sqlite", ".sqlite3", ".db", ".db3")
+    for sidecar in ("", "-wal", "-shm", "-journal")
+)
 _METADATA_CONTRACT_HEADERS = (
     "Metadata-Version",
     "Requires-Python",
@@ -517,6 +522,7 @@ def _validate_zip_members(members: list[zipfile.ZipInfo]) -> None:
         if member.flag_bits & 0x1:
             raise SystemExit("Wheel contains an encrypted archive member.")
         if not member.is_dir():
+            _reject_database_file(member.filename, artifact="wheel")
             uncompressed_bytes += member.file_size
             if uncompressed_bytes > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
                 raise SystemExit("Wheel exceeds the cumulative uncompressed byte limit.")
@@ -543,11 +549,17 @@ def _validated_sdist_members(
         if not (member.isfile() or member.isdir()):
             raise SystemExit("Sdist contains a link or special archive member.")
         if member.isfile():
+            _reject_database_file(member.name, artifact="sdist")
             uncompressed_bytes += member.size
             if uncompressed_bytes > MAX_ARCHIVE_UNCOMPRESSED_BYTES:
                 raise SystemExit("Sdist exceeds the cumulative uncompressed byte limit.")
         members.append(member)
     return members
+
+
+def _reject_database_file(name: str, *, artifact: str) -> None:
+    if name.lower().endswith(_DATABASE_SUFFIXES):
+        raise SystemExit(f"{artifact} contains a database or SQLite sidecar: {name}")
 
 
 def _validate_member_name(name: str, *, artifact: str) -> None:
