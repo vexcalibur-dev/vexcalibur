@@ -57,6 +57,13 @@ proposals separate from supported behavior.
 
 ## Version and release integrity
 
+Keep local databases out of wheels and source distributions. Release
+validation and PyPI publication use the verifier from the tagged commit.
+The current verifier rejects files ending in `.db`, `.db3`,
+`.sqlite` or `.sqlite3`, including their `-wal`, `-shm` and `-journal`
+sidecars. The check ignores case and uses filenames, not file contents.
+Generate test databases in temporary directories at test time.
+
 `setuptools-scm` derives versions from `vMAJOR.MINOR.PATCH` tags. Do not add a
 literal project version or commit generated `src/vexcalibur/_version.py`.
 The tag is the release: the release process must not commit to the repository

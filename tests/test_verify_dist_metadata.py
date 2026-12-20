@@ -160,9 +160,29 @@ def run_verifier(
     )
 
 
+@pytest.mark.parametrize("artifact", ["wheel", "sdist"])
+@pytest.mark.parametrize(
+    "suffix", [".db", ".DB3", ".sqlite", ".sqlite3", ".db-wal", ".sqlite-shm", ".sqlite3-journal"]
+)
+def test_verifier_rejects_database_files(tmp_path: Path, artifact: str, suffix: str) -> None:
+    wheel = write_wheel(tmp_path)
+    sdist = write_sdist(tmp_path)
+    name = f"vexcalibur/data/cache{suffix}"
+    if artifact == "wheel":
+        with zipfile.ZipFile(wheel, "a") as archive:
+            archive.writestr(name, b"")
+    else:
+        add_sdist_file(sdist, f"vexcalibur-0.1.0/{name}", b"")
+
+    result = run_verifier(tmp_path)
+    assert result.returncode != 0
+    assert f"{artifact} contains a database or SQLite sidecar" in result.stderr
+
+
 def test_verifier_accepts_matching_wheel_and_sdist(tmp_path: Path) -> None:
     write_wheel(tmp_path)
     sdist = write_sdist(tmp_path)
+    add_sdist_file(sdist, "vexcalibur-0.1.0/docs/cache.sqlite.md", b"Storage notes")
     add_sdist_file(
         sdist,
         "vexcalibur-0.1.0/src/vexcalibur.egg-info/PKG-INFO",
