@@ -274,7 +274,8 @@
         "permissions": {
           "administration": "read",
           "contents": "write",
-          "metadata": "read"
+          "metadata": "read",
+          "pull_requests": "write"
         },
         "suspended_at": null
       }

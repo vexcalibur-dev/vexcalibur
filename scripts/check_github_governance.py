@@ -436,7 +436,12 @@ def _validate_release_automation_installation(
         errors,
         "release automation App permissions",
         _mapping_value(installation, "permissions"),
-        {"administration": "read", "contents": "write", "metadata": "read"},
+        {
+            "administration": "read",
+            "contents": "write",
+            "metadata": "read",
+            "pull_requests": "write",
+        },
     )
 
 

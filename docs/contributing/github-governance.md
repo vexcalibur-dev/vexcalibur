@@ -118,18 +118,29 @@ the selected repositories where the App is an allowed actor. Tag immutability
 prevents updates or deletion of an existing tag name. It does not prevent the
 compromised identity from creating additional unauthorized tag names.
 
+The key could also open a pull request with its own code in any of the three
+repositories and merge it once the required checks pass, because the
+default-branch rules don't require an approval. Those checks run the pull
+request's own code and tests, so they don't stop a malicious change. In Core and
+Action, a merge to `main` can publish a release. A Core release reaches PyPI,
+and the Action then adopts it automatically.
+
 GitHub rejects the built-in Actions integration as a tag-ruleset bypass actor.
 Removing the App without another release identity or a credential broker would
 therefore weaken restricted `v*` tag creation.
 
 The checker confirms that the App is unsuspended, uses selected-repository
-access, and has administration-read, contents-write, and metadata-read
-permission. Administration read lets release automation inspect repository
-rules without changing them. It also confirms that `dannysauer` remains the
-only organization owner and the only administrator on each release repository.
-[Issue
-#101](https://github.com/vexcalibur-dev/vexcalibur/issues/101) records the risk
-decision.
+access, and has administration-read, contents-write, metadata-read, and
+pull-requests-write permission. Administration read lets release automation
+inspect repository rules without changing them. Pull-requests write lets the
+Action repository open and merge the update for each new Vexcalibur release. No
+workflow in this repository requests that permission for an App token. The
+checker also confirms that `dannysauer` remains the only organization owner and
+the only administrator on each release repository.
+
+[Issue #101](https://github.com/vexcalibur-dev/vexcalibur/issues/101) records
+the decision to share one App key. It predates the pull-requests-write
+permission.
 
 GitHub's organization installation response reports selected-repository mode,
 but it does not list the selected repositories. Inspect the App installation

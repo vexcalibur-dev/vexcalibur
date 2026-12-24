@@ -5,13 +5,13 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
-import re
 import subprocess
 import sys
 from pathlib import Path
 from typing import cast
 
 import pytest
+import yaml
 
 FIXTURE = Path("tests/fixtures/governance/expected.json")
 SCRIPT = Path("scripts/check_github_governance.py")
@@ -55,21 +55,32 @@ def test_expected_snapshot_matches_policy() -> None:
 
 
 def test_release_workflow_app_permissions_match_governance_policy() -> None:
-    workflow = Path(".github/workflows/release.yml").read_text(encoding="utf-8")
-    token_start = workflow.rindex("- name: Generate app token")
-    token_end = workflow.index("\n      - name:", token_start + 1)
-    token_step = workflow[token_start:token_end]
-    requested = dict(re.findall(r"permission-([a-z-]+): ([a-z]+)", token_step))
-    requested["metadata"] = "read"
+    workflow = yaml.safe_load(Path(".github/workflows/release.yml").read_text(encoding="utf-8"))
+    requests = [
+        {
+            name.removeprefix("permission-"): access
+            for name, access in step["with"].items()
+            if name.startswith("permission-")
+        }
+        for job in workflow["jobs"].values()
+        for step in job.get("steps", ())
+        if step.get("uses", "").startswith("actions/create-github-app-token@")
+    ]
+    publisher = {"administration": "read", "contents": "write"}
+
+    assert requests == [{"contents": "write"}, publisher]
 
     snapshot = cast(dict[str, object], json.loads(FIXTURE.read_text(encoding="utf-8")))
     installations = cast(
         dict[str, list[dict[str, object]]],
         snapshot["organization_installations"],
     )["installations"]
-    expected = cast(dict[str, str], installations[0]["permissions"])
-
-    assert requested == expected
+    # Only vexcalibur-action requests pull_requests, to follow Vexcalibur releases.
+    assert installations[0]["permissions"] == {
+        **publisher,
+        "metadata": "read",
+        "pull_requests": "write",
+    }
 
 
 def test_additional_organization_owner_is_drift(tmp_path: Path) -> None:

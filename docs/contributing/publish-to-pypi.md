@@ -75,7 +75,8 @@ The installed App must grant both requested permissions; GitHub adds
 Metadata-read automatically. If you add Administration-read to an existing App,
 an organization owner may need to approve the new permission before the
 installation can issue the publisher token. Run `make governance-check` after
-that approval.
+that approval. The check also requires Pull-requests-write, which the Action
+repository uses and this publisher doesn't request.
 
 ## Prepare the release commit
 
