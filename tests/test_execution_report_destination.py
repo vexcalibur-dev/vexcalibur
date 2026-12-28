@@ -64,21 +64,31 @@ def test_parent_preparation_preserves_primary_and_descriptor_cleanup_failures(
     parent_descriptor = os.open(tmp_path, os.O_RDONLY)
     cleanup_failure = OSError("parent descriptor close failed")
 
-    def return_parent_descriptor(*args: object, **kwargs: object) -> int:
-        return parent_descriptor
+    class DestinationOs:
+        """Replace open and fstat only where the destination module calls them.
 
-    def fail_parent_stat(descriptor: int) -> os.stat_result:
-        raise OSError("parent stat failed")
+        Patching the shared os module would also break pytest and coverage
+        whenever they call those functions during the test.
+        """
+
+        def __getattr__(self, name: str) -> object:
+            return getattr(os, name)
+
+        @staticmethod
+        def open(*args: object, **kwargs: object) -> int:
+            return parent_descriptor
+
+        @staticmethod
+        def fstat(descriptor: int) -> os.stat_result:
+            raise OSError("parent stat failed")
+
+    closed_descriptors: list[int] = []
 
     def fail_descriptor_close(descriptor: int) -> None:
+        closed_descriptors.append(descriptor)
         raise cleanup_failure
 
-    monkeypatch.setattr(destination_module.os, "open", return_parent_descriptor)
-    monkeypatch.setattr(
-        destination_module.os,
-        "fstat",
-        fail_parent_stat,
-    )
+    monkeypatch.setattr(destination_module, "os", DestinationOs())
     monkeypatch.setattr(
         destination_module,
         "_close_descriptor",
@@ -94,6 +104,7 @@ def test_parent_preparation_preserves_primary_and_descriptor_cleanup_failures(
     assert captured.value.__cause__ is not None
     assert str(captured.value.__cause__) == "parent stat failed"
     assert captured.value.vexcalibur_cleanup_failures == (cleanup_failure,)  # type: ignore[attr-defined]
+    assert closed_descriptors == [parent_descriptor]
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX destination contract")

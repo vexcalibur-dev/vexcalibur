@@ -1,12 +1,12 @@
 {
   "schema_version": 1,
   "review_kind": "production",
-  "analysis_revision": 12,
-  "reviewed_at": "2026-12-11T13:45:02Z",
+  "analysis_revision": 13,
+  "reviewed_at": "2026-12-16T03:56:37Z",
   "reviewed_by": "Vexcalibur dependency review automation",
   "inventory": {
     "path": "uv.lock",
-    "sha256": "7b71d95f44181187:fbda6c10270c56aa:f8fc6ca86b86c505:a18b8febe932d325",
+    "sha256": "f94077eaefddf1b0:f6779b447729d801:2b314389a7acbbb6:83a326782dbe3d59",
     "coverage": "cross-platform-reference-runtime"
   },
   "findings": {
@@ -18,5 +18,5 @@
       "in_triage"
     ]
   },
-  "conclusion": "Analysis revision 12 covers the filelock update from 4.2.4 to 4.3.3. pip-audit reported 30 advisories against filelock 4.2.4: 29 are fixed in 4.3.0 and one in 4.2.12. filelock is a development dependency, reached through pre-commit, virtualenv, python-discovery, and pip-audit's file cache, so the runtime dependency set is unchanged. The runtime findings snapshot remains empty and makes no VEX assertions. It does not claim that every locked dependency is free of vulnerabilities."
+  "conclusion": "Analysis revision 13 covers lock maintenance that refreshes runtime, documentation, and development dependencies within their declared ranges. The runtime set changes anyio 4.14.2 to 4.16.0, annotated-doc 0.0.4 to 0.0.7 (0.0.6 on Python 3.10), annotated-types 0.7.0 to 0.8.0, certifi 2026.10.23 to 2026.11.20, cyclonedx-python-lib 11.11.0 to 11.14.0, exceptiongroup 1.3.1 to 1.3.2 (Python 3.10 only), httpx 0.28.1 to 0.29.0, idna 3.18 to 3.22, py-serializable 2.1.0 to 2.2.0, pydantic 2.13.4 to 2.14.4, pydantic-core 2.46.4 to 2.50.5, pygments 2.20.0 to 2.21.0, typer 0.26.8 to 0.29.3 (0.29.1 on Python 3.10), and typing-inspection 0.4.2 to 0.4.5. PyPI reports no known vulnerabilities for any of the 131 locked versions. The runtime findings snapshot remains empty and makes no VEX assertions. It does not claim that every locked dependency is free of vulnerabilities."
 }
