@@ -59,7 +59,7 @@ test = [
   "pyyaml>=6.0.3,<7",
   "pytest>=9.0.3,<10",
   "pytest-cov>=7.0.0,<8",
-  "setuptools-scm==10.2.0",
+  "setuptools-scm==10.3.4",
 ]
 dist-verify = [
   "packaging>=24,<27",
@@ -70,9 +70,9 @@ fuzz = [
 ]
 sdist-build = [
   "setuptools==84.1.0",
-  "setuptools-scm==10.2.0",
-  "vcs-versioning==2.2.2",
-  "wheel==0.47.0",
+  "setuptools-scm==10.3.4",
+  "vcs-versioning==2.6.0",
+  "wheel==0.48.0",
 ]
 
 [tool.uv]
@@ -98,9 +98,9 @@ vexy = "vexcalibur.compat.vexy:app"
 [build-system]
 requires = [
   "setuptools==84.1.0",
-  "setuptools-scm==10.2.0",
-  "vcs-versioning==2.2.2",
-  "wheel==0.47.0",
+  "setuptools-scm==10.3.4",
+  "vcs-versioning==2.6.0",
+  "wheel==0.48.0",
 ]
 build-backend = "setuptools.build_meta"
 
