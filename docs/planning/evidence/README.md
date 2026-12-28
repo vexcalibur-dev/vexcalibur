@@ -1,7 +1,7 @@
 # Planning evidence
 
 Keep dated receipts here when a design depends on a measurement, experiment,
-or reviewed test result. No receipts have been recorded here yet. A proposed
+or reviewed test result. A proposed
 test matrix belongs in its design document, not in a receipt that implies
 the tests have passed.
 
@@ -19,3 +19,13 @@ Release evidence remains a separate, machine-checked publication contract.
 Read the [release-evidence reference](../../architecture/release-evidence.md)
 for its assets and verification rules. Planning receipts don't replace those
 checks or certify the contents of a future container image.
+
+- [Python version comparison and optional SQLite index](2026-12-18-univers.md)
+- [Offline OSV-Scanner comparison](2026-12-18-offline-osv.md)
+
+```{toctree}
+:hidden:
+
+2026-12-18-univers
+2026-12-18-offline-osv
+```
