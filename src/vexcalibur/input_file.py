@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import stat
+from collections.abc import Callable
 from pathlib import Path
 
 from vexcalibur.execution_report_filesystem import (
@@ -40,6 +41,17 @@ def read_bounded_regular_file_with_stat(
     path: Path, *, max_bytes: int, description: str
 ) -> tuple[bytes, os.stat_result]:
     """Return bounded content and the identity of the descriptor it came from."""
+    content = bytearray()
+    status = consume_bounded_regular_file(
+        path, max_bytes=max_bytes, description=description, consume=content.extend
+    )
+    return bytes(content), status
+
+
+def consume_bounded_regular_file(
+    path: Path, *, max_bytes: int, description: str, consume: Callable[[bytes], None]
+) -> os.stat_result:
+    """Stream bounded chunks to a consumer. Discard partial results on failure."""
     flags = os.O_RDONLY
     flags |= getattr(os, "O_BINARY", 0)
     flags |= getattr(os, "O_CLOEXEC", 0)
@@ -66,7 +78,6 @@ def read_bounded_regular_file_with_stat(
             msg = f"{description} exceeds the {max_bytes} byte limit"
             raise BoundedFileReadError(msg)
 
-        content = bytearray()
         remaining = max_bytes + 1
         while remaining:
             try:
@@ -76,12 +87,11 @@ def read_bounded_regular_file_with_stat(
                 raise BoundedFileReadError(msg) from exc
             if not chunk:
                 break
-            content.extend(chunk)
             remaining -= len(chunk)
-
-        if len(content) > max_bytes:
-            msg = f"{description} exceeds the {max_bytes} byte limit"
-            raise BoundedFileReadError(msg)
-        return bytes(content), file_status
+            if remaining == 0:
+                msg = f"{description} exceeds the {max_bytes} byte limit"
+                raise BoundedFileReadError(msg)
+            consume(chunk)
+        return file_status
     finally:
         _close_descriptor(descriptor)

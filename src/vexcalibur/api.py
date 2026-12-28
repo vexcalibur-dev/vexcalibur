@@ -106,6 +106,7 @@ from vexcalibur.scan_result import (
     SkippedComponent,
     parse_scan_result,
 )
+from vexcalibur.snapshot import SnapshotReceipt, SnapshotVerificationError, verify_snapshot
 from vexcalibur.sources.local import LocalFindingsError
 from vexcalibur.sources.osv import (
     DEFAULT_OSV_API_URL as _DEFAULT_OSV_API_URL,
@@ -547,6 +548,8 @@ __all__ = [
     "ScanResult",
     "ScanResultParseError",
     "SkippedComponent",
+    "SnapshotReceipt",
+    "SnapshotVerificationError",
     "Spdx3JsonRenderer",
     "Spdx3RenderError",
     "VexAnalysisState",
@@ -578,4 +581,5 @@ __all__ = [
     "reconcile_matches",
     "scan_github_sbom",
     "scan_sbom",
+    "verify_snapshot",
 ]

@@ -71,6 +71,24 @@ See :doc:`../how-to/scan-sbom` for examples with local findings.
 
 .. autoexception:: ScanResultParseError
 
+Snapshot verification
+---------------------
+
+Authenticate the expected SHA-256 digest and source timestamp separately
+before calling ``verify_snapshot``. It requires no database and never fetches
+or updates a snapshot. Pass the digest as 64 hexadecimal digits in either case.
+
+The frozen ``SnapshotReceipt`` records the lowercase ``sha256``, ``size_bytes``,
+and two UTC timestamps. The age at verification is
+``receipt.checked_at - receipt.snapshot_at``. The receipt covers only the
+bytes read during that check, not later reads of the same path.
+
+.. autofunction:: verify_snapshot
+
+.. autoclass:: SnapshotReceipt
+
+.. autoexception:: SnapshotVerificationError
+
 Generation
 ----------
 

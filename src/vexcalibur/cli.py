@@ -4,6 +4,7 @@ import os
 import sys
 from collections.abc import Sequence
 from contextvars import ContextVar
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Annotated, Any, BinaryIO, Literal, cast
 
@@ -46,6 +47,7 @@ from vexcalibur.render import VexOutputFormat, VexRenderer
 from vexcalibur.sbom import SbomError
 from vexcalibur.scan import NoUsablePackagesError, scan_github_sbom, scan_sbom
 from vexcalibur.scan_result import ScanOutputError, scan_table
+from vexcalibur.snapshot import SnapshotVerificationError, require_local_path, verify_snapshot
 from vexcalibur.source_options import (
     GenerateSourceOptionError,
     resolve_generate_source_options,
@@ -212,6 +214,48 @@ def _remove_failed_generate_report(
 @app.callback()
 def main() -> None:
     """Generate VEX documents from SBOMs and vulnerability findings."""
+
+
+@app.command("verify-snapshot")
+def verify_snapshot_command(
+    file: Annotated[str, typer.Argument(help="Local file to verify without extracting it.")],
+    sha256: Annotated[str, typer.Option(help="Trusted SHA-256 digest in hexadecimal.")],
+    snapshot_at: Annotated[
+        str, typer.Option(help="Trusted timestamp in UTC (YYYY-MM-DDTHH:MM:SSZ).")
+    ],
+    max_age_seconds: Annotated[int, typer.Option(min=1, max=86_399_999_999_999)],
+) -> None:
+    """Check the checksum and age of a local snapshot, not its contents or origin."""
+    path = Path(file)
+    try:
+        require_local_path(path)
+        status = path.stat()
+    except (OSError, ValueError):
+        typer.echo("Supply a readable local snapshot file.", err=True)
+        raise typer.Exit(1) from None
+    # An append redirect can alias the input via another name. Don't write to either stream.
+    for descriptor, _ in (*_standard_output_descriptor(), *_standard_error_descriptor()):
+        try:
+            if os.path.samestat(status, os.fstat(descriptor)):
+                raise typer.Exit(1)
+        except OSError:
+            raise typer.Exit(1) from None
+    try:
+        issued = datetime.strptime(snapshot_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        if issued.isoformat().replace("+00:00", "Z") != snapshot_at:
+            raise ValueError
+    except ValueError:
+        typer.echo("Expected --snapshot-at in YYYY-MM-DDTHH:MM:SSZ format.", err=True)
+        raise typer.Exit(1) from None
+    try:
+        receipt = verify_snapshot(
+            path, sha256=sha256, snapshot_at=issued, max_age=timedelta(seconds=max_age_seconds)
+        )
+    except SnapshotVerificationError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(1) from None
+    age = receipt.checked_at - receipt.snapshot_at
+    typer.echo(f"SHA-256: {receipt.sha256}; {receipt.size_bytes} bytes; age: {age}")
 
 
 @app.command("query-osv")

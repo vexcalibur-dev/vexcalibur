@@ -29,6 +29,34 @@ It does not mean the release is safe. Incomplete coverage produces a
 report and exits 1. Invalid input files or dates exit 1 without a report.
 Command usage errors exit 2. See the [CI example](../how-to/reconcile-releases.md).
 
+## `vexcalibur verify-snapshot`
+
+```text
+vexcalibur verify-snapshot FILE --sha256 HEX --snapshot-at YYYY-MM-DDTHH:MM:SSZ --max-age-seconds N
+```
+
+Check the digest and age of a nonempty local regular file up to 4 GiB.
+No database is required. The command never fetches or updates a snapshot.
+Use a local filesystem: explicit Windows network and device paths are
+rejected, but mapped drives, mounts and symlinks can still reach remote
+storage. Never redirect output or errors into the input. A shell can
+truncate it before Vexcalibur starts.
+
+Authenticate the expected digest and source timestamp separately before
+running the check. A match covers only the bytes read at verification time.
+It does not establish the file's origin, format, or coverage.
+
+- `--sha256`: 64 hexadecimal digits, case-insensitive.
+- `--snapshot-at`: source timestamp in UTC, not the file's modification time.
+- `--max-age-seconds`: integer from 1 through 86,399,999,999,999. The snapshot
+  may be exactly this old when verification finishes.
+
+| Exit status | Meaning |
+| --- | --- |
+| 0 | Verification succeeded. The command prints a human-readable digest, size in bytes, and age. |
+| 1 | Verification failed. Examples include an unreadable file, a malformed or mismatched digest, an invalid or future timestamp, or a snapshot older than the limit. |
+| 2 | CLI usage error, such as a missing argument or option, an unknown option, or an invalid age limit. |
+
 ## `vexcalibur query-osv`
 
 Queries an OSV-compatible service for one or more package URLs.
