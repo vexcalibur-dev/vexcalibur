@@ -56,6 +56,8 @@ EXPECTED_PUBLIC_EXPORTS = (
     "ScanResult",
     "ScanResultParseError",
     "SkippedComponent",
+    "SnapshotReceipt",
+    "SnapshotVerificationError",
     "Spdx3JsonRenderer",
     "Spdx3RenderError",
     "VexAnalysisState",
@@ -87,6 +89,7 @@ EXPECTED_PUBLIC_EXPORTS = (
     "reconcile_matches",
     "scan_github_sbom",
     "scan_sbom",
+    "verify_snapshot",
 )
 
 
