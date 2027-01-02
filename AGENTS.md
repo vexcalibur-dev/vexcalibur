@@ -18,19 +18,24 @@ The implementation is Python. See the [internal requirements](docs/architecture/
 
 ## Toolchain
 
-- Python 3.14+ for development tools; Python 3.10–3.14 for runtime compatibility
+- Python 3.14+ for development tools; Python 3.11–3.14 for runtime compatibility
 - `uv` with `pyproject.toml` and `uv.lock`
 - Typer, HTTPX, Pydantic, and `cyclonedx-python-lib`
 - Ruff, strict MyPy, Pytest, `actionlint`, `shellcheck`, `pip-audit`, and `detect-secrets`
 - Sphinx and MyST for the manual
 - Go 1.25.8 for the pinned OpenVEX interoperability check
-- Node 24 and npm for pinned CSAF schema and mandatory-test conformance
+- Node.js and npm for pinned CSAF schema and mandatory-test conformance
 
-`.tool-versions` pins uv, Node, `actionlint`, and `shellcheck`. The supported
-Python range is recorded in `pyproject.toml` and exercised by CI. The OpenVEX
-interoperability module records Go 1.25.8 and pins `go-vex` 0.2.8 in
-`tests/integration/openvex-go/go.mod`. CSAF conformance dependencies and their
-lockfile live in `tests/integration/csaf-validator/`.
+`.tool-versions` pins uv, Node.js, `actionlint`, and `shellcheck`, and Renovate
+updates those pins. Workflows read uv and Node.js from that file. Three pins
+can't read it and must follow it: `constraints.uv` in `renovate.json` and the
+`setup-uv` `version` in workflow jobs without a checkout equal the uv pin, and
+`engines.node` in `tests/integration/csaf-validator/package.json` is the
+Node.js major as `<major>.x`. `tests/test_renovate_configuration.py` checks
+all three. The supported Python range is recorded in `pyproject.toml` and exercised by CI.
+The OpenVEX interoperability module records Go 1.25.8 and pins `go-vex` 0.2.8
+in `tests/integration/openvex-go/go.mod`. CSAF conformance dependencies and
+their lockfile live in `tests/integration/csaf-validator/`.
 
 ## Common commands
 
@@ -41,8 +46,8 @@ uv sync --frozen
 ```
 
 The default `dev` group requires Python 3.14+. To test an older supported
-runtime, use `uv sync --frozen --python 3.10 --no-dev --group test` and
-`uv run --frozen --python 3.10 --no-dev --group test pytest -m "not live"`.
+runtime, use `uv sync --frozen --python 3.11 --no-dev --group test` and
+`uv run --frozen --python 3.11 --no-dev --group test pytest -m "not live"`.
 Use a separate `UV_PROJECT_ENVIRONMENT` for that compatibility environment.
 
 Run the local gate:

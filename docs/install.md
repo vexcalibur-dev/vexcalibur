@@ -3,9 +3,9 @@
 Install a release when you want to run `vexcalibur` as a command. The how-to
 guides assume this install and call `vexcalibur` directly.
 
-Vexcalibur needs Python 3.10 through 3.14, the range the project tests. Package
-metadata alone permits any 3.x, so `pip` will happily build you an untested
-environment on a newer interpreter. Check before you start:
+Vexcalibur needs Python 3.11 through 3.14, the range the project tests. Package
+metadata also admits later 3.x versions, so `pip` will install Vexcalibur on a
+newer interpreter that the project hasn't tested. Check before you start:
 
 ```bash
 python3 -V
@@ -17,6 +17,13 @@ your PATH and may not provide `python3` at all:
 ```powershell
 py -V
 ```
+
+On Python 3.10, `pip install vexcalibur` doesn't fail. It installs the newest
+release that still declared Python 3.10 support, and the
+[security policy](https://github.com/vexcalibur-dev/vexcalibur/security/policy)
+gives that release no fixes. Install Python 3.11 or newer first. If you can't
+upgrade yet, run `pip show vexcalibur` and pin the version it reports, so the
+older release stays a deliberate choice.
 
 ## Install with pip
 
@@ -58,7 +65,7 @@ them afterward, run `uv tool update-shell` and open a new shell.
 
 ## Pin a version
 
-The commands above install the latest release. Pin an exact version in
+On Python 3.11 or newer, the commands above install the latest release. Pin an exact version in
 automation so a new release cannot change the installed package without a
 deliberate upgrade. The [compatibility policy](reference/compatibility.md)
 defines which interfaces remain compatible within a release series.

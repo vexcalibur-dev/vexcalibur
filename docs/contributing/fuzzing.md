@@ -56,8 +56,8 @@ and applies a one-second deadline. Pull requests run this profile on CPython
 3.14 in the `Parser fuzz smoke` job. The job has a five-minute wall-clock limit
 and is part of the protected `CI result` check.
 
-The ordinary Python 3.10–3.14 matrix excludes tests marked `fuzz`; this avoids
-running the same deterministic campaign five times. `make check` includes the
+The pull-request test matrix excludes tests marked `fuzz`, so the deterministic
+campaign doesn't repeat in every matrix cell. `make check` includes the
 smoke profile once.
 
 ## Run coverage-guided fuzzing

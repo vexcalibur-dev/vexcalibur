@@ -7,7 +7,7 @@ The quickstart used a ready-made findings file. In this tutorial, we'll write on
 You need:
 
 - Git.
-- Python 3.10 or newer. `uv sync --frozen` provisions the interpreter pinned in `.python-version` (currently 3.14) and downloads it if your system lacks it.
+- The Python version pinned in `.python-version` (currently 3.14). `uv sync --frozen` downloads it if your system lacks it.
 - `uv`.
 - A POSIX-style shell.
 

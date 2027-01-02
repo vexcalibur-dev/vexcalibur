@@ -13,10 +13,21 @@
   "minimumReleaseAge": "5 days",
   "minimumReleaseAgeBehaviour": "timestamp-required",
   "internalChecksFilter": "strict",
-  "enabledManagers": ["github-actions", "npm", "pep621"],
+  "enabledManagers": ["asdf", "custom.regex", "github-actions", "npm", "pep621"],
   "constraints": {
-    "uv": "0.11.17"
+    "uv": "0.13.14"
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the uv version Renovate runs to update uv.lock, so it moves with the uv pin in .tool-versions.",
+      "managerFilePatterns": ["/^renovate\\.json$/"],
+      "matchStrings": ["\"constraints\":\\s*\\{\\s*\"uv\":\\s*\"(?<currentValue>[^\"]+)\""],
+      "depNameTemplate": "uv",
+      "datasourceTemplate": "github-releases",
+      "packageNameTemplate": "astral-sh/uv"
+    }
+  ],
   "vulnerabilityAlerts": {
     "enabled": false
   },
@@ -58,6 +69,28 @@
       "matchUpdateTypes": ["minor", "patch"],
       "minimumReleaseAge": "14 days",
       "automerge": true
+    },
+    {
+      "description": "Title development toolchain updates as build changes, which don't release Vexcalibur.",
+      "matchManagers": ["asdf", "custom.regex"],
+      "matchFileNames": [".tool-versions", "renovate.json"],
+      "semanticCommitType": "build",
+      "semanticCommitScope": "deps-dev"
+    },
+    {
+      "description": "Update every uv pin together: .tool-versions, Renovate's own uv constraint, and setup-uv steps in jobs without a checkout. uv.lock is then always written by the uv that CI runs.",
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": ["astral-sh/uv"],
+      "groupName": "uv",
+      "semanticCommitType": "build",
+      "semanticCommitScope": "deps-dev"
+    },
+    {
+      "description": "Update Node.js in .tool-versions and the CSAF validator's engines range together, without automerge.",
+      "matchManagers": ["asdf", "npm"],
+      "matchDepNames": ["node"],
+      "groupName": "Node.js",
+      "automerge": false
     }
   ]
 }

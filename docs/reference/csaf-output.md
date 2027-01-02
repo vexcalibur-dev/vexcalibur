@@ -172,25 +172,25 @@ Approved Errata 01 uses a byte-identical document schema.
 
 Schema validation is necessary but not sufficient. CSAF also defines
 mandatory semantic tests. CI runs the golden and installed-wheel output
-through [`@secvisogram/csaf-validator-lib`
-2.0.27](https://github.com/secvisogram/csaf-validator-lib/releases/tag/v2.0.27)
-on Node 24. The pinned suite
+through [`@secvisogram/csaf-validator-lib`](https://github.com/secvisogram/csaf-validator-lib)
+on the Node.js version in the repository's
+[`.tool-versions`](https://github.com/vexcalibur-dev/vexcalibur/blob/main/.tool-versions). The pinned suite
 executes 42 separately exported mandatory tests plus strict schema validation;
 mandatory test 6.1.8 is covered by that schema test.
 
-The validator release commit is
-`db0999f174b69e5857cef1434e1cbdf83a759b69`. The committed npm lockfile records
-integrity
-`sha512-QqpVNUs42BbgSR4k9cRIvOx33CX8cg5CuY8FpBwBKsimlz5aHL8m6Zc2SZ0mXSinBNqvAYD/pLZR6AjVFV9TwA==`.
-CI installs that lock with `npm ci --ignore-scripts`; it does not resolve a
-mutable upstream branch.
+[`tests/integration/csaf-validator/package.json`](https://github.com/vexcalibur-dev/vexcalibur/blob/main/tests/integration/csaf-validator/package.json)
+pins the exact validator release, and the committed
+[`package-lock.json`](https://github.com/vexcalibur-dev/vexcalibur/blob/main/tests/integration/csaf-validator/package-lock.json)
+beside it records its integrity and every transitive dependency. CI installs
+that lock with `npm ci --ignore-scripts`; it does not resolve a mutable
+upstream branch.
 
 The strict suite catches conditions that the official schema alone accepts,
 including unknown properties, contradictory product statuses, an affected
 product without a scoped remediation, and an unaffected product with
 neither a flag nor an impact threat covering that product.
 
-The Node validator is a test dependency, not a Python runtime dependency.
+The Node.js validator is a test dependency, not a Python runtime dependency.
 Vexcalibur enforces its renderer contract before serialization, while the two
 independent validation layers guard the committed output and packaged CLI.
 
